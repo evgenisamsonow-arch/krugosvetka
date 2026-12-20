@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "saved_at": "19.12.2026  23:01",
+  "quest_title": "Рассвет",
+  "player": {
+    "x": 0.2409907579421997,
+    "z": -9.253689765930176,
+    "facing": -171.01673660887445
+  },
+  "camera": {
+    "yaw": 188.88882146053948,
+    "pitch": 23.35827511548996,
+    "dist": 12
+  },
+  "safe_point": {
+    "x": -2.729066848754883,
+    "z": 0.45784473419189453
+  },
+  "state": {
+    "flags": [
+      "intro_done",
+      "talk_adrian",
+      "talk_council",
+      "talk_hura",
+      "talk_hura_packed"
+    ],
+    "items": [
+      "travel_pack"
+    ],
+    "quest_id": "leave_town",
+    "level": 1,
+    "xp": 0,
+    "xp_next": 50,
+    "max_hp": 100,
+    "hp": 100,
+    "max_mana": 50,
+    "mana": 50,
+    "melee": 14,
+    "magic": 16,
+    "chapter_done": false,
+    "money": 40000000,
+    "message": "Совет решил идти на рассвете. Попрощайтесь с Мартой и выйдите через северные ворота."
+  },
+  "enemies": [
+    {
+      "alive": true,
+      "hp": 42,
+      "x": -6.0,
+      "z": 62.0
+    },
+    {
+      "alive": true,
+      "hp": 34,
+      "x": 7.0,
+      "z": 74.0
+    },
+    {
+      "alive": true,
+      "hp": 42,
+      "x": 4.0,
+      "z": 92.0
+    },
+    {
+      "alive": true,
+      "hp": 58,
+      "x": -5.0,
+      "z": 108.0
+    },
+    {
+      "alive": true,
+      "hp": 34,
+      "x": 6.0,
+      "z": 122.0
+    },
+    {
+      "alive": true,
+      "hp": 58,
+      "x": 0.0,
+      "z": 136.0
+    }
+  ]
+}
