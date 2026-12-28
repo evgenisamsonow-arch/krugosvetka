@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><Compile Include="../Assets/Scripts/Mastery.cs"/><Compile Include="../Assets/Scripts/Swordplay.cs"/><Compile Include="../Assets/Scripts/Threads.cs"/><Compile Include="../Assets/Scripts/Hunt.cs"/><Compile Include="../Assets/Scripts/Story.cs"/><Compile Include="../Assets/Scripts/Spells.cs"/><Compile Include="../Assets/Scripts/ShardFlight.cs"/><Compile Include="../Assets/Scripts/Lessons.cs"/><Compile Include="../Assets/Scripts/Rune*.cs"/><Compile Include="../Assets/Scripts/RitualMotion.cs"/><Compile Include="../Assets/Scripts/ChapterFour.cs"/><Compile Include="../Assets/Scripts/Journey.cs"/><Compile Include="../Assets/Scripts/ServiceRoute.cs"/><Compile Include="../Assets/Scripts/Crossing.cs"/><Compile Include="../Assets/Scripts/ElevenJourney.cs"/><Compile Include="../Assets/Scripts/OpenWorldLand.cs"/></ItemGroup>
+</Project>

@@ -1,0 +1,35 @@
+"""Foley and mechanical effects. Run from the Unity project root."""
+from pathlib import Path
+exec((Path(__file__).parent/'ritual_audio.py').read_text().split('start(8.4)')[0])
+start(.8)
+strike(.01,.27);chime(.02,708,.115,.11,.34);place(air(650,4500)*env(.009,.03,.055,.17)*.056)
+export('rung')
+start(1.69)
+for a,b in [(.03,.24),(.34,.96),(1,1.14)]:
+ place((sine(182+302*smooth(t,a,b)+43*sine(32))*.105+air(530,3100)*.045)*env(a,a+.04,b-.03,b+.067))
+ crack(b,.35,.1)
+export('servos')
+start(1.72)
+for a in [.01,.16,.61,.89,1.21]:crack(a,.23,-.24)
+place(air(600,3100)*env(.01,.05,.9,1.23)*.024)
+export('speaker')
+start(1.8)
+crack(.1,.47,.4);strike(.47,.64);chime(.48,261,.22,-.1,.82);strike(.67,.28);chime(.68,517,.08,.2,.38)
+export('coupling')
+start(.78)
+for a in [.01,.063,.21]:crack(a,.42,.35)
+place(env(.01,.03,.13,.23)*sine(120+6*sine(60))*.12)
+export('insulator')
+start(12)
+for pan in [-.75,.75]:
+ place((air(90,400)*.05+air(870,4800)*.035)*(.78+.1*sine(.28)),pan)
+for i in range(24):
+ a=rng.uniform(.1,11.5)
+ place(sine(635+877*smooth(t,a,a+.077))*env(a,a+.004,a+.008,a+.128)*rng.uniform(.025,.12),rng.uniform(-.9,.9))
+export('seepage')
+start(3.68)
+place((.15*sine(88+70*smooth(t,.2,2.68))+.047*air(124,2870))*env(.02,.26,2.35,2.68))
+strike(2.42,.44)
+for a in [2.5,2.77,3.03]:
+ place(.14*sine(773-92*smooth(t,a,a+.11))*env(a,a+.01,a+.06,a+.11))
+export('overload')

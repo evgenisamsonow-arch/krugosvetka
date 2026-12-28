@@ -1,0 +1,130 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+namespace Eteria {
+ public partial class EteriaGame {
+  static class Input {
+   public static KeyCode key;
+   public static bool GetKeyDown(KeyCode k)=>key==k;
+   public static bool GetKey(KeyCode k)=>false;
+   public static float GetAxisRaw(string n)=>0;
+   public static Vector2 mouseScrollDelta=>Vector2.zero;
+  }
+  static class PlayerPrefs {
+   public static Dictionary<string,object> values=new Dictionary<string,object>();
+   public static bool HasKey(string k)=>values.ContainsKey(k);
+   public static float GetFloat(string k,float d=0)=>HasKey(k)?(float)values[k]:d;
+   public static int GetInt(string k,int d=0)=>HasKey(k)?(int)values[k]:d;
+   public static string GetString(string k,string d="")=>HasKey(k)?(string)values[k]:d;
+   public static void SetInt(string k,int v)=>values[k]=v;
+   public static void SetFloat(string k,float v)=>values[k]=v;
+   public static void SetString(string k,string v)=>values[k]=v;
+   public static void Save(){}
+  }
+  public static void ProbeEleven(){
+   EditorSceneManager.OpenScene("Assets/Eteria.unity");SessionState.SetBool("EteriaXIQA",true);EditorApplication.EnterPlaymode();
+  }
+  [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+  static void LaunchXIProbe(){
+   if(!SessionState.GetBool("EteriaXIQA",false))return;SessionState.SetBool("EteriaXIQA",false);
+   Application.logMessageReceived+=(m,t,k)=>{if((k==LogType.Exception||k==LogType.Error)&&(t.Contains("Eteria.")||m.Contains("XI QA FAIL")))EditorApplication.delayCall+=()=>EditorApplication.Exit(2);};
+   var g=UnityEngine.Object.FindFirstObjectByType<EteriaGame>();g.StartCoroutine(g.XIProbeRun());
+  }
+  void XICheck(bool ok,string msg){if(!ok)throw new Exception("XI QA FAIL "+msg);Debug.Log("XI QA PASS "+msg);}
+  IEnumerator XIProbeRun(){
+   while(!loaded)yield return null;
+   // Verify both real fourth-chapter new cargo interactions and the X -> XI entry.
+   StartFourth();valley.root.gameObject.SetActive(true);
+   while(act!="CargoTakeA"){
+    if(four.Current.duration>0){four.Tick(four.Current.duration+.01f);continue;}
+    string action=act;var cmd=action=="Read"?ChapterFour.Command.Continue:action=="Bridge"||action=="Lure"?ChapterFour.Command.Walk:action=="Key"||action=="Charge"||action=="Wave"?ChapterFour.Command.Spell:action=="Steel"?ChapterFour.Command.Hit:action=="Cover"?ChapterFour.Command.Dodge:action=="Leap"?ChapterFour.Command.Jump:ChapterFour.Command.Use;
+    if(action=="Herd")for(int j=0;j<3;j++)four.Use(ChapterFour.Command.Use,true,j,CharacterRole.Performer(action));
+    XICheck(four.Use(cmd,true,-1,CharacterRole.Performer(action)),"IV retained action "+action);
+   }
+   int money=story.Money;
+   for(int i=0;i<4;i++){
+    leader=1;spells.RestoreExpedition(100,0,0);bool take=act.StartsWith("CargoTake");int id=act.EndsWith("A")?0:1;
+    Vector3 p=take?Floor4(3.7f+id*1.25f,1107):Floor4(-5+id*1.25f,1125);
+    EnterArea(p.x,p.z);Input.key=KeyCode.E;CargoMove();Input.key=KeyCode.None;
+   }
+   XICheck(act=="Camp"&&story.Money==money+200000&&cargoEarned114==200000,"IV two paid shrink/deliver loads");
+   ResetGame();menu=true;
+   StartJourney(10);
+   var J=Journey.Input.Next;
+   while(cue!="End"){
+    var b0=beat;int a0=hike.Index;
+    if(hike.Driving){int steps0=0;while(!hike.Drive(.05f,true,false)&&steps0++<4000){}}
+    else if(b0.duration>0)hike.Tick(b0.duration+.1f,true);
+    else if(hike.Walking)hike.Press(Journey.Input.Reach,b0.at,Crossing.X(b0.at));
+    else if(cue=="Read")hike.Press(Journey.Input.Next);
+    else {bool spell=cue=="Mana"||cue=="Light"||cue=="Lantern"||cue=="Inspect"||cue=="Hatch"||cue=="GuideLight";hike.Press(spell?Journey.Input.Spell:Journey.Input.Use,actor:CharacterRole.Performer(cue));}
+    XICheck(hike.Index==a0+1,"X old state "+b0.action);
+   }
+   UpdateJourney(.016f);XICheck(eleven!=null&&eleven.Index==0,"actual X End reaches XI");
+   ExitEleven();ResetGame();menu=true;
+   Input.key=KeyCode.F11;yield return null;Input.key=KeyCode.None;yield return null;
+   XICheck(eleven!=null&&Rank==6&&eleven.Index==0,"menu F11 creates new chapter");
+   XICheck(HasEleven&&spells.Heat>95&&enemy>=3,"initial save + overheated device");
+   int n=0;int regions=0,interactive=0,read=0;int lastRegion=-1;
+   while(eleven!=null&&!eleven.Final&&n++<900){
+    var b=eleven.Current;int before=eleven.Index;
+    if(lastRegion!=b.zone){lastRegion=b.zone;regions++;XICheck(xiZones[b.zone]&&xiZones[b.zone].gameObject.activeSelf,"zone loaded "+b.zone);}
+    if(b.kind=="Read"){
+     read++;Input.key=KeyCode.E;XIUpdate(.016f);Input.key=KeyCode.None;
+    }else{
+     interactive++;
+     if(b.role>=0)leader=b.role;
+     if(b.kind=="Fight"){
+      XICheck(elevenFoes.Length>0,"encounter "+eleven.Encounter);
+      for(int i=0;i<b.arg;i++)if(elevenFoes[i].brain.Alive){
+       XICheck(!eleven.CanDamage(i,(leader+1)%3),"role restriction");
+       HitRoad(elevenFoes[i],999,leader==0?Skill.Sword:Skill.Wave);
+      }
+      roadHurt=10;XIUpdate(.016f);
+     }else if(b.kind=="Rescue"){
+      var p=V(ElevenLand.OriginX(b.zone)+b.x,0,ElevenLand.OriginZ(b.zone)+b.z);
+      XICheck(world.Clear(p.x,p.z),"walkable rescue island");EnterArea(p.x,p.z);
+      while(eleven.Index==before){
+       if(!xiMovingPerson){Input.key=KeyCode.E;XIUpdate(.016f);Input.key=KeyCode.None;}
+       for(int i=0;i<170&&eleven.Index==before&&xiMovingPerson;i++)XIUpdate(.05f);
+      }
+      XICheck(eleven.Rescued==12,"all twelve survivors rescued");
+     }else{
+      if(b.kind!="Infuse"){
+       float x=ElevenLand.OriginX(b.zone)+b.x,z=ElevenLand.OriginZ(b.zone)+b.z;
+       bool clear=world.Clear(x,z);
+       if(!clear)for(int i=0;i<50;i++){
+        float xx=x+Mathf.Sin(i*2.4f)*(i*.045f),zz=z+Mathf.Cos(i*2.4f)*(i*.045f);
+        if(world.Clear(xx,zz)){x=xx;z=zz;clear=true;break;}
+       }
+       XICheck(clear,"walkable goal "+b.tag);EnterArea(x,z);
+      }
+      if((b.kind=="Shrink"||b.kind=="Expand"||b.kind=="Donate")&&spells.Hot)spells.RestoreExpedition(spells.Mana,0,spells.Gold);
+      if(b.kind=="Infuse"||b.kind=="Warm"||b.kind=="Flash"||b.kind=="InspectMana"){
+       int wait=0;while(spells.Delay>0&&wait++<100)spells.Tick(.05f);
+       if(spells.Mana<45)spells.RestoreExpedition(100,spells.Heat,spells.Gold);
+      }
+      Input.key=b.kind=="Infuse"?KeyCode.T:b.kind=="Cut"?KeyCode.F:b.kind=="Flash"||b.kind=="Warm"||b.kind=="InspectMana"?KeyCode.R:KeyCode.E;
+      XIUpdate(.016f);Input.key=KeyCode.None;
+     }
+    }
+    XICheck(eleven.Index>before,"state advanced "+b.line+" "+b.kind+" "+b.tag);
+    if(n%12==0){XIView();yield return null;}
+   }
+   XICheck(eleven!=null&&eleven.Final&&eleven.Current.day==24,"final day 24");
+   XICheck(eleven.Passed("pumpOn")&&eleven.Passed("relayOn")&&eleven.Passed("bridgeDry")&&eleven.Passed("coreFit")&&eleven.Passed("foundCross"),"all persistent world repairs + symbol");
+   XICheck(eleven.Rescued==12&&xiProps["chalkCross"].gameObject.activeSelf,"return actual fountain");
+   XISave();int saved=eleven.Index;ExitEleven();StartEleven(true,false);
+   XICheck(eleven.Index==saved&&eleven.Final&&eleven.Rescued==12,"XI save restoration");
+   XICheck(!PlayerPrefs.values.ContainsKey("Eteria113.North.page")&&!PlayerPrefs.values.ContainsKey("Eteria113.Journal"),"legacy save not overwritten");
+   Debug.Log("XI QA DONE read="+read+" interactive="+interactive+" regionEntries="+regions);
+   EditorApplication.delayCall+=()=>EditorApplication.Exit(0);
+  }
+ }
+}
+#endif
+

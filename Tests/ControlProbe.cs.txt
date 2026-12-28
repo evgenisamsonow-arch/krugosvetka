@@ -1,0 +1,130 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+namespace Eteria {
+public partial class EteriaGame {
+ // Editor-only isolated integration fixture. Move outside Assets before using this project manually.
+ static class Input {
+  public static KeyCode key;
+  public static bool GetKeyDown(KeyCode k)=>key==k;
+  public static bool GetKey(KeyCode k)=>false;
+  public static float GetAxisRaw(string n)=>0;
+  public static Vector2 mouseScrollDelta=>Vector2.zero;
+ }
+ static class PlayerPrefs {
+  public static System.Collections.Generic.Dictionary<string,object> values=new System.Collections.Generic.Dictionary<string,object>();
+  public static bool HasKey(string k)=>values.ContainsKey(k);
+  public static float GetFloat(string k,float d=0)=>HasKey(k)?(float)values[k]:d;
+  public static int GetInt(string k,int d=0)=>HasKey(k)?(int)values[k]:d;
+  public static string GetString(string k,string d="")=>HasKey(k)?(string)values[k]:d;
+  public static void SetInt(string k,int v)=>values[k]=v;
+  public static void SetFloat(string k,float v)=>values[k]=v;
+  public static void SetString(string k,string v)=>values[k]=v;
+  public static void Save(){}
+ }
+ public static void VerifyMastery(){
+  EditorSceneManager.OpenScene("Assets/Eteria.unity");
+  SessionState.SetBool("EteriaQA",true);
+  EditorApplication.EnterPlaymode();
+ }
+ [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+ static void LaunchProbe(){
+  if(!SessionState.GetBool("EteriaQA",false))return;
+  SessionState.SetBool("EteriaQA",false);
+  Application.logMessageReceived+=(s,t,type)=>{if((type==LogType.Exception||type==LogType.Error)&&(t.Contains("Eteria.")||s.Contains("MASTERY FAIL")))EditorApplication.delayCall+=()=>EditorApplication.Exit(2);};
+  var g=UnityEngine.Object.FindFirstObjectByType<EteriaGame>();
+  g.StartCoroutine(g.Probe());
+ }
+ void AssertQA(bool ok,string msg){
+  if(!ok)throw new Exception("MASTERY FAIL "+msg);
+  Debug.Log("MASTERY PASS "+msg);
+ }
+ void Crowd(){
+  int i=0;
+  foreach(int id in drillIds){
+   var a=packRoad[id];
+   a.at=Here+new Vector2((i++-1)*.75f,2f);a.root.position=World.Ground(a.at.x,a.at.y);
+   a.brain.Reset();a.root.gameObject.SetActive(true);
+   a.slow=a.frozen=0;
+  }
+  turn=0;Physics.SyncTransforms();
+ }
+ IEnumerator Probe(){
+  while(!loaded)yield return null;
+  AssertQA(menu&&Rank==0,"initial");
+  Input.key=KeyCode.F4;yield return null;Input.key=KeyCode.None;yield return null;
+  AssertQA(sparring&&Rank==6&&leader==0&&FieldWalk,"F4");
+  Input.key=KeyCode.K;yield return null;Input.key=KeyCode.None;yield return null;
+  AssertQA(skillsOpen,"K");
+  Input.key=KeyCode.Escape;yield return null;
+  Crowd();
+  Input.key=KeyCode.Z;yield return null;
+  foreach(int id in drillIds)AssertQA(packRoad[id].brain.life==packRoad[id].brain.maximum-2,"spin "+id);
+  Input.key=KeyCode.Tab;yield return null;
+  AssertQA(leader==1&&arts.left[0]>0,"Tab + cooldown");
+  Crowd();
+  Input.key=KeyCode.Z;yield return null;
+  AssertQA(arts.left[1]>0&&chosen[0].slow>4&&spells.Heat==0,"reduce");
+  Input.key=KeyCode.Y;yield return null;
+  foreach(int id in drillIds)AssertQA(packRoad[id].frozen>2,"trap "+id);
+  Input.key=KeyCode.Tab;yield return null;
+  Crowd();
+  Input.key=KeyCode.Y;yield return null;
+  AssertQA(arts.shield>5&&spells.Mana==74&&spells.Gold==0,"dome");
+  Input.key=KeyCode.None;
+  while(spells.Delay>0)yield return null;
+  Crowd();
+  Input.key=KeyCode.Z;yield return null;
+  AssertQA(arts.left[2]>0&&chainSize==3&&spells.Mana<=53,"chain");
+  foreach(int id in drillIds)AssertQA(packRoad[id].brain.life==packRoad[id].brain.maximum-3,"lightning "+id);
+  Input.key=KeyCode.Backspace;yield return null;Input.key=KeyCode.None;yield return null;
+  Crowd();
+  Input.key=KeyCode.Y;yield return null;
+  AssertQA(arts.left[3]>0&&packRoad[57].brain.life==Math.Max(0,packRoad[57].brain.maximum-4),"pierce");
+  Input.key=KeyCode.Backspace;yield return null;Input.key=KeyCode.None;yield return null;
+  Input.key=KeyCode.L;yield return null;
+  AssertQA(!storm.Active&&arts.left[6]==0,"vortex locked for swordsman");
+  Input.key=KeyCode.Tab;yield return null;Input.key=KeyCode.None;yield return null;
+  Input.key=KeyCode.Tab;yield return null;
+  Crowd();Input.key=KeyCode.L;yield return null;Input.key=KeyCode.None;
+  AssertQA(storm.Active&&spells.Mana==60&&arts.left[6]>14,"Adrian L");
+  roadHurt=10;var centerBefore=Here;
+  var far=packRoad[58];
+  while(storm.Active&&storm.Time<RuneCast.Burst){
+   if(packRoad[1].brain.life!=packRoad[1].brain.maximum)throw new Exception("MASTERY FAIL early lightning");
+   far.at=Here+new Vector2(0,8);far.root.position=World.Ground(far.at.x,far.at.y);
+   yield return null;
+   if(ink.Clipped)throw new Exception("MASTERY FAIL vertex capacity");
+  }
+  foreach(int id in drillIds)Debug.Log("MASTERY DETAIL "+id+" life "+packRoad[id].brain.life+" dist "+Vector2.Distance(Here,packRoad[id].at)+" count "+strikeCount+" time "+storm.Time);
+  AssertQA(Vector2.Distance(Here,centerBefore)<.05f,"caster maintains position");
+  AssertQA(strikeCount==2&&packRoad[1].brain.life==Math.Max(0,packRoad[1].brain.maximum-4)&&far.brain.life==far.brain.maximum,"timed area damage with far target safe");
+  while(storm.Active)yield return null;
+  AssertQA(arts.left[6]>10&&far.brain.life==far.brain.maximum,"vortex recovery");
+  Input.key=KeyCode.Escape;yield return null;
+  AssertQA(menu&&!sparring&&Rank==0&&PlayerPrefs.values.Count==0,"isolated practice");
+  Input.key=KeyCode.Alpha5;yield return null;Input.key=KeyCode.None;yield return null;
+  AssertQA(hike!=null&&Rank==4,"chapter V");
+  int index=Array.FindIndex(trailBook.steps,b=>b.action=="Go"&&b.line==2);
+  PlayerPrefs.SetInt(Slot112+"page",index);PlayerPrefs.SetFloat(Slot112+"s",43);PlayerPrefs.SetFloat(Slot112+"x",0);
+  PlayerPrefs.SetInt(Slot112+"hero",1);
+  log.progress[0]=jobs[0].steps.Length;
+  ResetGame();menu=true;Input.key=KeyCode.F10;yield return null;Input.key=KeyCode.None;
+  AssertQA(hike.Index==index&&leader==1&&Rank==5&&LastSlot==Slot112,"F10 legacy slot + mission");
+  arts.left[1]=5;Input.key=KeyCode.F5;yield return null;Input.key=KeyCode.None;
+  AssertQA(LastSlot==Slot&&PlayerPrefs.GetInt(Slot112+"page")==index,"F5 separate slot");
+  ResetGame();menu=true;Input.key=KeyCode.F10;yield return null;Input.key=KeyCode.None;
+  AssertQA(Rank==5&&leader==1&&arts.left[1]>4,"F10 current slot + cooldown");
+  Input.key=KeyCode.J;yield return null; Input.key=KeyCode.K;yield return null;
+  AssertQA(journal&&skillsOpen,"J K");
+  Input.key=KeyCode.Escape;yield return null;Input.key=KeyCode.Escape;yield return null;Input.key=KeyCode.None;
+  Begin();AssertQA(Rank==0,"new journey");
+  Debug.Log("MASTERY INTEGRATION COMPLETE");EditorApplication.Exit(0);
+ }
+}
+}
+#endif
+

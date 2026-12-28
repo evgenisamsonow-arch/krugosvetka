@@ -1,0 +1,52 @@
+Этерия 11.0 • Модели дорог и противников
+Автор исходных моделей и анимаций — Quaternius, https://quaternius.com/
+Лицензия исходных комплектов — CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Модели на Sketchfab, откуда автор направляет к свободным исходникам
+Zombie Apocalypse Kit [Free]
+https://sketchfab.com/3d-models/b0806eaea83f49a592f7e9a039f7c385
+https://quaternius.com/packs/zombieapocalypsekit.html
+https://drive.google.com/drive/folders/1mWP6sCHun7OUMHQeDNZLrXTteXlzWg_t
+2_ • Уличное оборудование и обломки, 3_ • транспорт, 8_ • Zombie_Arm.
+
+Ultimate Monsters Pack
+https://sketchfab.com/3d-models/fd72e114d119488da71fe3a16f216c4f
+https://quaternius.com/packs/ultimatemonsters.html
+https://drive.google.com/drive/folders/18m4KpzpEzhC9wl7jzr6dUc0N8Jozr79C
+5_ • Ghost_Skull.
+
+Дополнительные модели от того же автора
+6_ • Spider, Rat
+https://quaternius.com/packs/easyenemy.html
+https://drive.google.com/drive/folders/1VbJIslXPWK-1KybQN6yezZrfJcw608qe
+
+7_ • Bat
+https://quaternius.com/packs/animatedmonster.html
+https://drive.google.com/drive/folders/102H-oyUM8SGYi1mW0GOgkjEu7xSdaORA
+
+11_ • Инвентарь и постройки
+https://quaternius.com/packs/medievalvillage.html
+https://drive.google.com/drive/folders/18T92VcNldHG0ugWo1u0hSJGDLua-n7o5
+
+Для игры изменены форма машин, палитра, масштаб, материалы и формат хранения.
+Анимации запечены по вершинам. В архиве исходных моделей сохранены файлы лицензий
+из папок автора. В двух из этих файлов заголовок относится к Ultimate Platformer Pack.
+Автор отдельно указывает CC0 на страницах Zombie Apocalypse Kit и Ultimate Monsters.
+
+Восстановление игровых ресурсов из исходников при необходимости
+1. Распаковать Eteria-Models-10.1.zip в отдельную папку, например D:/EteriaModels.
+2. В папке проекта выполнить
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P Source/road_models.py -- D:/EteriaModels
+python Source/dress.py
+python Source/test_road.py
+Скрипты рассчитаны на Blender 4.3 и Python 3 с NumPy.
+Для запуска самой игры эти команды и Blender не нужны.
+
+Перекрёсток эпох • 11.0
+Animated Dinosaurs Pack by Quaternius, CC0 1.0
+https://quaternius.com/packs/animateddinosaurs.html
+Два исходных FBX, Apatosaurus и Triceratops. Статическая геометрия, цвет и
+ключевые кадры преобразованы для Unity с помощью Source/epoch_animals.py.
+Новые скалы, горелые и хвойные деревья, жилые дома, руины, шатры и посевы
+построены для проекта. Их генератор находится в Source/epoch_world.py.

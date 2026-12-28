@@ -1,0 +1,21 @@
+"""Blender previews of the same pack with studio lighting, no Unity gameplay overlays."""
+from pathlib import Path
+base=(Path(__file__).parent/'preview_trail.py').read_text()
+exec(base[:base.index("place('dais'")].replace("'reach","'service").replace('101,142,146','101,142,146,147,148').replace('101,146)','101,146,148)').replace("if item['group'] not in ['template','prop']:place(name,p)","if item['group']!='template' and not name.endswith(('wrap','heat')):place(name,p)"))
+exec(base[base.index('def area('):base.index('area((-4,2303')])
+exec(base[base.index('def frame('):base.index("if '--basin'")])
+s.cycles.samples=26;s.cycles.use_denoising=False;s.cycles.max_bounces=1;s.render.resolution_x=1024;s.render.resolution_y=576
+area((-4.1,5666.3,2.54),(-2.4,5667,1.16),(.17,.78,1),151,1.18)
+area((-.83,5666.2,3.35),(-2.51,5667,1.16),(1,.55,.22),182,1.71)
+area((-2.85,5667.94,2.71),(-2.41,5667,1.16),(1,.31,.09),142,1.13)
+area((2,5660,3.7),(2.2,5669,1.6),(.36,.7,1),377,2.4)
+area((-2.4,5689,5.2),(2.4,5691,1.1),(.12,.6,1),1620,4)
+area((4.5,5686.4,4.73),(2,5691,1.1),(1,.56,.26),874,3.9)
+area((6.25,5695,6.8),(1,5691,2.2),(1,.45,.12),1810,4)
+area((1,5694.7,5.41),(2,5700,3.2),(.18,.43,.62),1240,4)
+for d in (13,43,73):area((0,5400+d,3.39),(0,5400+d,0),(1,.45,.12),315,1.08)
+area((-.8,5407,1.61),(.41,5410,1),(.09,.78,1),125,1.56)
+area((1.3,5419,1.8),(.43,5412,1),(.16,.47,.76),205,2.51)
+frame((-1.58,5664.1,1.69),(-2.51,5667.28,1.17),35,'Warden')
+frame((-.58,5684.56,2.22),(2.5,5691,1.91),26,'Reserve')
+frame((-.69,5406,1.45),(.4,5415,1.74),23,'Service')

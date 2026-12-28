@@ -1,0 +1,499 @@
+{
+ "items": [
+  {
+   "number": 2,
+   "texture": "69403793",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 3,
+   "texture": "3690045415",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 4,
+   "texture": "3907936780",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 5,
+   "texture": "329900213",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 6,
+   "texture": "4179906354",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 7,
+   "texture": "1582030544",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 8,
+   "texture": "3045167241",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 9,
+   "texture": "",
+   "tint": [
+    0.15259,
+    0.15259,
+    0.15259
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 10,
+   "texture": "",
+   "tint": [
+    0.15259,
+    0.15259,
+    0.15259
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 11,
+   "texture": "",
+   "tint": [
+    0.658824,
+    0.658824,
+    0.658824
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 12,
+   "texture": "2854502916",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 13,
+   "texture": "",
+   "tint": [
+    0.840208,
+    0.831708,
+    0.848692
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 14,
+   "texture": "3065712430",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 15,
+   "texture": "",
+   "tint": [
+    0.14902,
+    0.54902,
+    0.392157
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 16,
+   "texture": "",
+   "tint": [
+    0.42,
+    0.29,
+    0.185
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 17,
+   "texture": "",
+   "tint": [
+    0.294118,
+    0.305882,
+    0.329412
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 18,
+   "texture": "",
+   "tint": [
+    0.05098,
+    0.05098,
+    0.05098
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 19,
+   "texture": "2532182298",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 20,
+   "texture": "1892541671",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 21,
+   "texture": "2174847871",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 22,
+   "texture": "",
+   "tint": [
+    0.35,
+    0.59,
+    0.66
+   ],
+   "glass": true,
+   "metal": false
+  },
+  {
+   "number": 23,
+   "texture": "",
+   "tint": [
+    0.917769,
+    0.881071,
+    0.881071
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 25,
+   "texture": "",
+   "tint": [
+    0.333333,
+    0.313726,
+    0.294118
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 26,
+   "texture": "",
+   "tint": [
+    0.207843,
+    0.207843,
+    0.207843
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 27,
+   "texture": "",
+   "tint": [
+    0.35,
+    0.59,
+    0.66
+   ],
+   "glass": true,
+   "metal": false
+  },
+  {
+   "number": 28,
+   "texture": "1369172497",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 29,
+   "texture": "",
+   "tint": [
+    0.35,
+    0.59,
+    0.66
+   ],
+   "glass": true,
+   "metal": false
+  },
+  {
+   "number": 30,
+   "texture": "",
+   "tint": [
+    0.25098,
+    0.25098,
+    0.25098
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 31,
+   "texture": "",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 32,
+   "texture": "",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 33,
+   "texture": "3690045415",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 37,
+   "texture": "3280045",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 39,
+   "texture": "2836443809",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 48,
+   "texture": "2532182298",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 49,
+   "texture": "",
+   "tint": [
+    0.156863,
+    0.576471,
+    0.27451
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 57,
+   "texture": "",
+   "tint": [
+    0.345098,
+    0.345098,
+    0.345098
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 58,
+   "texture": "",
+   "tint": [
+    0.345098,
+    0.345098,
+    0.345098
+   ],
+   "glass": false,
+   "metal": true
+  },
+  {
+   "number": 59,
+   "texture": "",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 60,
+   "texture": "",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 62,
+   "texture": "4179906354",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 64,
+   "texture": "69403793",
+   "tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 67,
+   "texture": "",
+   "tint": [
+    0.27748997999999997,
+    0.16729416000000003,
+    0.12678448
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 68,
+   "texture": "",
+   "tint": [
+    0.27066685999999995,
+    0.21176478,
+    0.14133351
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 69,
+   "texture": "",
+   "tint": [
+    0.41168631999999994,
+    0.21600000000000003,
+    0.09352963
+   ],
+   "glass": false,
+   "metal": false
+  },
+  {
+   "number": 74,
+   "texture": "",
+   "tint": [
+    0.15259,
+    0.15259,
+    0.15259
+   ],
+   "glass": false,
+   "metal": false
+  }
+ ]
+}

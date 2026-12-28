@@ -1,0 +1,1079 @@
+#if UNITY_EDITOR || ETERIA_INPUT_TEST
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+#endif
+using UnityEngine;
+namespace Eteria {
+public partial class EteriaGame {
+ static class Input {
+  public static KeyCode key;
+  public static bool forward,fast,mouse,duck;
+  public static float yaw;
+  public static bool GetKeyDown(KeyCode k)=>key==k;
+  public static bool GetKey(KeyCode k)=>(k==KeyCode.W&&forward)||(k==KeyCode.LeftShift&&fast)||(k==KeyCode.Mouse1&&mouse)||(k==KeyCode.S&&key==KeyCode.S)||(k==KeyCode.C&&duck);
+  public static float GetAxisRaw(string n)=>n=="Mouse X"?yaw:0;
+  public static Vector2 mouseScrollDelta=>Vector2.zero;
+ }
+ static class PlayerPrefs {
+  public static Dictionary<string,object> values=new Dictionary<string,object>();
+  public static bool HasKey(string k)=>values.ContainsKey(k);
+  public static float GetFloat(string k,float d=0)=>HasKey(k)?(float)values[k]:d;
+  public static int GetInt(string k,int d=0)=>HasKey(k)?(int)values[k]:d;
+  public static string GetString(string k,string d="")=>HasKey(k)?(string)values[k]:d;
+  public static void SetInt(string k,int v)=>values[k]=v;
+  public static void SetFloat(string k,float v)=>values[k]=v;
+  public static void SetString(string k,string v)=>values[k]=v;
+  public static void Save(){}
+ }
+#if UNITY_EDITOR
+ public static void ProbeOpenWorld(){
+  EditorSceneManager.OpenScene("Assets/Eteria.unity");SessionState.SetBool("Eteria115QA",true);EditorApplication.EnterPlaymode();
+ }
+#endif
+ static void FinishProbe(int code){
+#if UNITY_EDITOR
+  EditorApplication.delayCall+=()=>EditorApplication.Exit(code);
+#else
+  Application.Quit(code);
+#endif
+ }
+ [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+ static void LaunchOpenProbe(){
+#if UNITY_EDITOR
+  if(!SessionState.GetBool("Eteria115QA",false))return;SessionState.SetBool("Eteria115QA",false);
+#else
+  if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tests115")<0){FinishProbe(2);return;}
+  Application.runInBackground=true;
+#endif
+  Application.logMessageReceived+=(m,t,k)=>{if((k==LogType.Exception||k==LogType.Error)&&(t.Contains("Eteria.")||m.Contains("OPEN QA FAIL")))FinishProbe(2);};
+  var g=UnityEngine.Object.FindFirstObjectByType<EteriaGame>();g.StartCoroutine(g.OpenProbeRun());
+ }
+ void Must(bool ok,string msg){if(!ok)throw new Exception("OPEN QA FAIL "+msg);Debug.Log("OPEN QA PASS "+msg);}
+ string ProbeDir=>Path.GetFullPath(Application.isEditor?"../QA":"../QA-Player");
+ void Shot(string name){
+  Directory.CreateDirectory(ProbeDir);
+  var rt=new RenderTexture(1280,720,24);
+  var previous=cam.targetTexture;var active=RenderTexture.active;
+  var texture=new Texture2D(1280,720,TextureFormat.RGB24,false);
+  cam.targetTexture=rt;cam.Render();RenderTexture.active=rt;
+  texture.ReadPixels(new Rect(0,0,1280,720),0,0);texture.Apply();
+  File.WriteAllBytes(Path.Combine(ProbeDir,name+".png"),ImageConversion.EncodeToPNG(texture));
+  cam.targetTexture=previous;RenderTexture.active=active;Destroy(rt);Destroy(texture);
+ }
+ IEnumerator TravelProbe(Vector2 goal,string label){
+  float oldDist=Vector2.Distance(Here,goal),walked=0;int stuck=0,frames=0;
+  if(label!="")Debug.Log("OPEN QA approach "+label+" from "+Here+" at y="+Relief.Height(side,z)+" goal "+goal);
+  while(Vector2.Distance(Here,goal)>.28f){
+   Vector2 pre=Here,delta=goal-pre;
+   float headingGoal=Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg;
+   Input.forward=true;Input.fast=true;Input.mouse=true;Input.yaw=Mathf.DeltaAngle(turn,headingGoal)/3;
+   roads.Stream(z,RoadWorld.Area(z),fullDetail);if(eleven!=null)XIUpdate(.05f);else UpdateFourth(.05f);
+   Input.mouse=false;Input.forward=false;Input.fast=false;Input.yaw=0;
+   float moved=Vector2.Distance(pre,Here);walked+=moved;frames++;
+   if(moved>.55f)throw new Exception("OPEN QA FAIL unexplained movement jump: "+moved+" at "+Here);
+   if(moved<.009f)stuck++;else stuck=0;
+   if(stuck>=100||frames>8000){
+    float yy=Relief.Height(side,z);
+    Debug.Log("OPEN QA FAIL obstructed "+label+" at "+Here+" y="+yy+" ahead="+Relief.Height(side+delta.normalized.x*.4f,z+delta.normalized.y*.4f)+" clear="+world.Clear(side+delta.normalized.x*.4f,z+delta.normalized.y*.4f));
+    throw new Exception("OPEN QA FAIL obstructed route");
+   }
+   if(frames%40==0){
+    float y=Relief.Height(side,z);bool supported=Physics.Raycast(new Vector3(side,y+.6f,z),Vector3.down,out var hit,1.25f,1<<8,QueryTriggerInteraction.Ignore);
+    if(!supported||float.IsNaN(y))throw new Exception("OPEN QA FAIL no physical support "+Here+" y="+y);
+   }
+   if(frames%600==0)yield return null;
+  }
+  if(label!="")Must(walked>=Mathf.Max(0,oldDist-1.3f),"walked "+label+" "+walked.ToString("F1")+"m to "+Here);
+  if(label!="")yield return null;
+ }
+  List<Vector2> MainTrail(){
+   var p=new List<Vector2>();
+   p.Add(new Vector2(0,Valley.Origin+1));p.Add(new Vector2(0,ElevenLand.ValleyStart));p.Add(new Vector2(0,2990));
+   for(int i=2;i<=5072;i+=2)p.Add(new Vector2(Profile.Center(i)+(i>=2288&&i<=2322?-8*Mathf.Clamp01((16-Math.Abs(2304-i))/9f):i>=2836&&i<2860?-2*Mathf.Clamp01((12-Math.Abs(2847-i))/7f):0),3000+i));
+   foreach(var q in new[]{new Vector2(-3.5f,8076),new Vector2(-3.5f,8085),new Vector2(0,8093)})p.Add(q);
+   return p;
+  }
+  List<Vector2> RingRoad(){
+   var p=new List<Vector2>{new Vector2(0,8093),new Vector2(-3.6f,8084),new Vector2(-3.6f,8075),new Vector2(0,8063),new Vector2(0,8055),new Vector2(31,8055),new Vector2(31,8115),new Vector2(0,8172),new Vector2(0,8239),new Vector2(0,8402)};
+   return p;
+  }
+  List<Vector2> TunnelRoad(){
+   var p=new List<Vector2>();
+   for(int i=2;i<=264;i+=2)p.Add(new Vector2(ServiceRoute.Center(5400+i),ServiceRoute.Mouth+i));
+   p.Add(new Vector2(2.5f,ServiceRoute.Mouth+265));p.Add(new Vector2(2.5f,ServiceRoute.Mouth+286));return p;
+  }
+  List<Vector2> Tracks(){
+   return new List<Vector2>{new Vector2(0,8402),new Vector2(0,8780),new Vector2(0,9006),new Vector2(0,10066),new Vector2(1.15f,10080),new Vector2(1.15f,10199)};
+  }
+  List<Vector2> Coast()=>CoastalPath();
+  List<Vector2> City(){
+   return new List<Vector2>{new Vector2(0,661),new Vector2(0,615),new Vector2(0,481),new Vector2(0,466),new Vector2(0,460),new Vector2(-32,455),new Vector2(-32,364),new Vector2(-4.15f,364),new Vector2(-4.15f,349),new Vector2(0,347),new Vector2(0,346),new Vector2(0,10)};
+  }
+  int samples,errors;
+  void ScanPath(List<Vector2> p,string label){
+   var issues=new List<string>();var counters=new Dictionary<string,int>();
+   int n=0;Physics.SyncTransforms();
+   for(int i=1;i<p.Count;i++){
+    var a=p[i-1];var d=p[i]-a;int steps=Mathf.Max(1,Mathf.CeilToInt(d.magnitude/.42f));var r=new Vector2(d.y,-d.x).normalized;
+    for(int lane=-4;lane<=4;lane++){
+     Vector3 before=Vector3.zero;bool prev=false;
+     for(int j=0;j<=steps;j++){
+      n++;var v=a+d*(j/(float)steps)+r*(lane*.38f);
+      roads.Stream(v.y,RoadWorld.Area(v.y),fullDetail);
+      float y=Relief.Height(v.x,v.y);string issue="";Vector3 foot=V(v.x,y+World.FootOffset(v.y),v.y);var up=Vector3.up*(1.39f-World.FootOffset(v.y));
+      if(float.IsNaN(y))issue="NaN";
+      else if(!Physics.Raycast(foot+Vector3.up*.12f,Vector3.down,out var ground,1f,1<<8,QueryTriggerInteraction.Ignore))issue="void";
+      else if(Math.Abs(ground.point.y-y)>.22f)issue="level "+ground.collider.name;
+      else if(!world.Clear(v.x,v.y)){
+       var h=Physics.OverlapCapsule(foot,foot+up,.235f,768,QueryTriggerInteraction.Ignore);
+       issue=h.Length>0?h[0].name:Bark(v.x,v.y)?"trunk":"blocked";
+      }else if(prev){
+       var diff=foot-before;
+       if(!StepSlope(before.y,foot.y,new Vector2(diff.x,diff.z).magnitude,0))issue="step";
+       else if(Physics.CapsuleCast(before,before+up,.235f,diff.normalized,out var hit,diff.magnitude,768,QueryTriggerInteraction.Ignore))issue="sweep "+hit.collider.name;
+      }
+      if(issue!=""){
+       if(!counters.ContainsKey(issue))counters[issue]=0;counters[issue]++;
+       issues.Add(v.x.ToString("F2")+" "+v.y.ToString("F2")+" "+y.ToString("F2")+" "+lane+" "+issue);
+      }
+      prev=!float.IsNaN(y);before=foot;
+     }
+    }
+   }
+   Directory.CreateDirectory(ProbeDir);
+   File.WriteAllLines(Path.Combine(ProbeDir,label+".txt"),issues);
+   errors+=issues.Count;samples+=n;
+   var str="SCAN "+label+" "+issues.Count+" / "+n;foreach(var kv in counters)str+=" "+kv.Key+"="+kv.Value;Debug.Log(str);
+  }
+  void Survey(List<Vector2> pts){
+   var rows=new List<string>();Physics.SyncTransforms();
+   foreach(var c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)){
+    if(c.enabled&&(c.gameObject.layer==8||c.gameObject.layer==9))rows.Add(c.gameObject.layer+" "+c.name+" "+c.bounds.min.ToString("F2")+" "+c.bounds.max.ToString("F2"));
+   }
+   Directory.CreateDirectory(ProbeDir);File.WriteAllLines(Path.Combine(ProbeDir,"bounds.txt"),rows);
+   ScanPath(StationWalk(),"west");
+   ScanPath(pts,"north");ScanPath(City(),"city");ScanPath(MainTrail(),"main");ScanPath(RingRoad(),"ring");ScanPath(Tracks(),"track");ScanPath(Coast(),"coast");
+   Debug.Log("SCAN STATS "+errors+" / "+samples);if(errors>0)badSuites++;
+  }
+  IEnumerator FollowQA(List<Vector2> route,string label,bool reverse=false){
+   float distance=0;int ticks=0;
+   for(int j=0;j<route.Count;j++){
+    int k=reverse?route.Count-1-j:j;
+    var goal=route[k];var d0=Vector2.Distance(Here,goal);
+    yield return TravelProbe(goal,"");
+    distance+=d0;ticks++;
+    if(j%220==0)yield return null;
+   }
+   Must(Vector2.Distance(Here,route[reverse?0:route.Count-1])<.4f,label+" legs="+ticks+" m="+distance.ToString("F1")+" at "+Here);
+  }
+  List<Vector2> StationWalk()=>new List<Vector2>{new Vector2(1.15f,10199),new Vector2(1.15f,10164),new Vector2(0,10158),new Vector2(0,10078),new Vector2(0,8970),new Vector2(-54,8950),new Vector2(-54,10250),new Vector2(30,10275),new Vector2(30,11484),new Vector2(35,11500),new Vector2(6,11500),new Vector2(2,11500)};
+  List<Vector2> ToShaft()=>new List<Vector2>{new Vector2(0,8239),new Vector2(-12,8309),new Vector2(-12,8402),new Vector2(-5,8402)};
+  List<Vector2> Bypass()=>new List<Vector2>{new Vector2(0,8093),new Vector2(-3.6f,8084),new Vector2(-3.6f,8075),new Vector2(0,8063),new Vector2(0,7960),new Vector2(117,7960),new Vector2(117,8190),new Vector2(35,8236),new Vector2(0,8239)};
+  IEnumerator LongQA(){
+   var cc=Coast();
+   yield return FollowQA(cc,"coast to village");
+   var main=MainTrail();yield return FollowQA(main,"village to ring");
+   yield return FollowQA(RingRoad(),"ring to tunnel");
+   yield return FollowQA(Tracks(),"tunnel to platform");
+   yield return FollowQA(StationWalk(),"platform to windmills via west bank");
+   yield return FollowQA(StationWalk(),"windmills to platform via west bank",true);
+   yield return FollowQA(Tracks(),"platform to tunnel",true);
+   yield return FollowQA(RingRoad(),"tunnel to ring",true);
+   yield return FollowQA(main,"ring to village",true);
+   yield return FollowQA(cc,"village to coast",true);
+  }
+ // Paste in EteriaGame alongside OpenProbeRun, after the in-memory input and save adapters.
+ IEnumerator TravelTap(KeyCode k){
+  Input.key=k;yield return null;Input.key=KeyCode.None;yield return null;
+ }
+ IEnumerator TravelCheckpointQA(string label){
+  Must(!menu&&!paused&&!InJournal&&!inAges&&altitude<=.01f&&world.Clear(side,z),label+" ready for save");
+  int who=leader,ix=eleven!=null?eleven.Index:hike!=null?hike.Index:-1;
+  bool road=openWalkToV,leg=openLeg,north=eleven!=null;
+  var feet=Here;var marker=openLegGoal;
+  long kills=hunted;int[] stages=(int[])log.progress.Clone();
+  yield return TravelTap(KeyCode.J);
+  Must(journal,label+" J opens journal");
+  yield return TravelTap(KeyCode.Escape);
+  Must(!InJournal&&!paused,label+" Esc dismisses journal before pause");
+  yield return TravelTap(KeyCode.F5);
+  string save=north?XIKey:Slot;
+  Must(PlayerPrefs.GetString(LastTravelKey)==save&&Mathf.Abs(PlayerPrefs.GetFloat(save+"x",9999)-feet.x)<.02f&&Mathf.Abs(PlayerPrefs.GetFloat(save+(north?"z":"depth"),-9999)-feet.y)<.02f,label+" F5 wrote feet");
+  // Emulate a return to the menu without requesting another autosave.
+  ResetGame();menu=true;yield return null;
+  yield return TravelTap(KeyCode.F10);
+  Must(!menu&&openWalkToV==road&&openLeg==leg&&(eleven!=null)==north,label+" F10 mode");
+  Must(ix==(eleven!=null?eleven.Index:hike!=null?hike.Index:-1)&&leader==who,label+" F10 actor and cursor");
+  Must(Vector2.Distance(Here,feet)<.025f&&world.Clear(side,z)&&(!leg||Vector2.Distance(marker,openLegGoal)<.025f),label+" F10 location and goal "+Here);
+  Must(north||hunted==kills,label+" preserves road mask");
+  for(int i=0;i<stages.Length;i++)if(stages[i]!=log.progress[i])throw new Exception("OPEN QA FAIL journal changed after F10");
+ }
+ IEnumerator OfferQA(int id){
+  yield return null;yield return null;
+  Must(nearby==id&&marks[id]&&marks[id].gameObject.activeInHierarchy&&TaskAt(id).action=="npc","side NPC "+id+" visible and interactive");
+  int p=log.progress[id];
+  yield return TravelTap(KeyCode.E);
+  Must(modal==id,"E starts NPC "+id+" actual="+modal+" nearby="+nearby+" threat="+(threat!=null)+" visitor="+visitor+" hints="+hint);
+  yield return TravelTap(KeyCode.E);
+  var copy=JsonUtility.FromJson<Threads>(PlayerPrefs.GetString(ThreadsKey));
+  Must(modal<0&&log.progress[id]==p+1&&copy.progress[id]==p+1,"E submits and saves NPC "+id);
+ }
+
+ // Needs TravelQa.cs.txt methods. Call after loaded, outside an active quest/dialogue.
+ // Starts with 4 in the menu; from then on, the only large move allowed is the scripted Cross portal.
+ IEnumerator FourthToFifthQA(bool carry=false){
+  if(!carry)yield return TravelTap(KeyCode.Alpha4);
+  Must(four!=null&&act=="Bridge","IV entry");
+  int previous=-1,wait=0,retries=0;bool portal=false;
+  while(four!=null){
+   if(four.Index!=previous){
+    Debug.Log("OPEN QA IV cue "+four.Index+" "+act+" @"+Here);
+    previous=four.Index;wait=0;yield return null;if(previous==12||previous==74)Shot("IV_"+previous);continue;
+   }
+   if(++wait>3500)throw new Exception("OPEN QA FAIL IV input stuck "+act+" at "+Here+" / "+destination+" "+notice);
+   if(knocked){
+    if(++retries>3)throw new Exception("OPEN QA FAIL IV repeat knockout "+Here);
+    yield return TravelTap(KeyCode.E);continue;
+   }
+   if(FourCaptionPending||act=="Read"){yield return TravelTap(KeyCode.E);continue;}
+   if(act=="End"){
+    Must(portal&&four.Fed&&four.Sheep==7&&cargoEarned114==200000,"IV portal, sheep and both deliveries");
+    var leave=Here;yield return TravelTap(KeyCode.E);
+    Must(openWalkToV&&Vector2.Distance(Here,leave)<.1f,"IV to V starts at previous feet");
+    break;
+   }
+   if(four.Current.duration>0){
+    string cueBefore=act;var feet=Here;yield return null;
+    if(Vector2.Distance(Here,feet)>.55f){
+     Must(cueBefore=="Cross"&&Mathf.Abs(z-(Valley.Origin+1))<.5f&&!portal,"only scripted portal in IV");portal=true;
+    }
+    continue;
+   }
+   if(four.Free){
+    int actor=CharacterRole.Performer(act);
+    if(four.Roam&&actor>=0&&actor!=leader){yield return TravelTap(KeyCode.Tab);continue;}
+    bool walkOnly=act=="Bridge"||act=="Lure";
+    if(walkOnly||Vector2.Distance(Here,destination)>(act=="Leap"?1.78f:act=="Herd"?2.03f:2.02f)){
+     int index=four.Index;
+     // Use the normal Update entry, including RoleTick, quest keys, collisions and enemy reactions.
+     for(int j=0;j<24&&four!=null&&four.Index==index&&!knocked;j++){
+      if(!walkOnly&&Vector2.Distance(Here,destination)<=(act=="Leap"?1.78f:act=="Herd"?2.03f:2.02f))break;
+      TravelSteerQA(destination);Update();TravelReleaseQA();
+     }
+     yield return null;continue;
+    }
+   }
+   KeyCode key=act=="Key"||act=="Wave"?KeyCode.R:act=="Charge"?KeyCode.T:
+    act=="Cover"?KeyCode.Q:act=="Steel"?KeyCode.Mouse0:act=="Leap"?KeyCode.Space:KeyCode.E;
+   yield return TravelTap(key);
+  }
+  Must(openWalkToV,"IV transit");
+  Must(!valley.dragon.gameObject.activeInHierarchy&&!reach.root.Find("После боя")&&roadStops.Count==4,"IV-V no duplicate dragon + four landmarks");
+  Must(roadStops.TrueForAll(q=>world.Clear(q.x,q.y)),"IV-V POI approaches clear");
+  float dist=0;bool saved=false;int frames=0,idle=0,seen=0;
+  while(openWalkToV){
+   var old=Here;
+   Vector2 goal=z<ElevenLand.ValleyStart-1?new Vector2(0,ElevenLand.ValleyStart):z<3001?new Vector2(Profile.Center(2),3002):openGoal;
+   TravelSteerQA(goal);OpenTransitUpdate(.05f);TravelReleaseQA();
+   float step=Vector2.Distance(Here,old);
+   dist+=step;idle=step<.005f?idle+1:0;
+   if(step>.55f||idle>90||++frames>10500)throw new Exception("OPEN QA FAIL IV-V at "+Here+" stride "+step+" next "+goal);
+   if(!saved&&z>ElevenLand.ValleyStart+150){
+    yield return null;Shot("village_road");
+    yield return TravelTap(KeyCode.Tab);
+    yield return TravelCheckpointQA("IV-V road");saved=true;
+   }
+   if(!carry&&seen<4&&z>=roadStops[seen].y){
+    var center=Here;
+    for(int pass=0;pass<2;pass++){
+     var target=pass==0?roadStops[seen]:center;
+     for(int i=0;i<150&&Vector2.Distance(target,Here)>.35f;i++){
+      TravelSteerQA(target);Update();TravelReleaseQA();
+      if(i%25==0)yield return null;
+     }
+     Must(Vector2.Distance(target,Here)<.5f,"physical side path "+seen+" "+pass+" at "+Here);
+     if(pass==0){
+      yield return TravelTap(KeyCode.E);Must(readStop==seen,"inspect road stop "+seen);
+      Shot("landmark"+seen);
+     }
+    }
+    seen++;
+   }
+   if(frames%80==0)yield return null;
+  }
+  Must((carry||seen==4)&&saved&&hike!=null&&hike.Chapter==5&&dist>=400&&dist<=600&&Vector2.Distance(Here,openGoal)<3.15f,"IV-V physical walk "+dist.ToString("F1")+" m / "+frames*.05f+" s simulated");
+ }
+ void TravelSteerQA(Vector2 target){
+  Vector2 delta=target-Here;
+  Input.forward=true;Input.fast=true;Input.mouse=true;
+  Input.yaw=Mathf.DeltaAngle(turn,Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg)/3;
+ }
+ void TravelReleaseQA(){Input.forward=false;Input.fast=false;Input.mouse=false;Input.yaw=0;}
+
+ IEnumerator RingQA(bool carry=false){
+  if(!carry)yield return TravelTap(KeyCode.Alpha7);
+  Must(hike!=null&&Seven,"VII entry");
+  int last=-1,age=0,fail=0,n=0,knocks=0;float walked=0;bool saved=false,under=false,up=false;
+  while(hike!=null&&paragraph<129){
+   if(last!=hike.Index){
+    Debug.Log("RING "+hike.Index+" "+paragraph+" "+cue+" "+beat.at+" at "+Here+" -> "+destination+" leg "+openLeg);
+    age=0;last=hike.Index;yield return null;
+    if(paragraph==61&&cue=="Read"||paragraph==72&&cue=="Read"||paragraph==75&&cue=="Read"||paragraph==52&&cue=="Read"||paragraph==76||paragraph==109&&cue=="Read"){
+     Shot("ring"+paragraph);if(paragraph==61||paragraph==75){yield return TravelTap(KeyCode.F8);Shot("alternate"+paragraph);yield return TravelTap(KeyCode.F8);}
+    }
+   }
+   if(++age>9000)throw new Exception("OPEN QA FAIL ring timeout "+cue+" "+Here+" "+destination+" "+notice);
+   if(knocked){if(++knocks>7)throw new Exception("OPEN QA FAIL knocked "+Here);yield return TravelTap(KeyCode.E);continue;}
+   if(openLeg&&paragraph==76&&!saved){
+    yield return TravelCheckpointQA("VII-VIII grate");saved=true;
+    Must(openLegGoal==ShaftGate&&Vector2.Distance(Here,ShaftGate)<6,"grille within reach after F10");
+   }
+   var prev=Here;bool foot=openLeg||hike.Walking;
+   if(!openLeg&&JourneyCaptionPending){yield return TravelTap(KeyCode.E);continue;}
+   if(foot){
+    if(openLeg&&age<=2)destination=openLegGoal;
+    var delta=destination-Here;
+    Input.forward=true;Input.fast=true;Input.mouse=true;
+    Input.yaw=Mathf.DeltaAngle(turn,Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg)/3;
+   }else if(cue=="Climb"||cue=="Rungs")Input.forward=true;
+   else if(beat.duration<=0)Input.key=hike.CastKey?KeyCode.R:KeyCode.E;
+   StreamTravel();Update();
+   Input.mouse=Input.forward=Input.fast=false;Input.yaw=0;Input.key=KeyCode.None;
+   var step=Vector2.Distance(Here,prev);
+   if(step>.56f)throw new Exception("OPEN QA FAIL skip "+prev+" -> "+Here+" cue "+cue);
+   if(foot){
+    walked+=step;
+    if(step<.005f)fail++;else fail=0;
+    if(paragraph==58&&Mathf.Abs(ahead-4600)<.23f)Shot("road_after_drone");
+    if(fail>62){Shot("blocked"+paragraph);throw new Exception("OPEN QA FAIL ring blocked "+paragraph+" "+cue+" "+Here+" goal "+destination+" y "+Relief.Height(side,z)+" "+notice);}
+    if(n%16==0&&!Physics.Raycast(World.Ground(side,z)+Vector3.up*.38f,Vector3.down,.88f,1<<8))throw new Exception("OPEN QA FAIL ring hole "+Here);
+   }
+   if(paragraph==60&&foot&&Mathf.Abs(ahead-5056)<.25f){yield return null;
+    var gear=party[1].root;
+    Must(Vector3.Distance(gear.TransformPoint(V(-.304f,.863f,.103f)),reach["pouch"].position)<.08f,"pouch attached on relay entry");Shot("entrance");yield return TravelTap(KeyCode.F8);Shot("entrance_alt");yield return TravelTap(KeyCode.F8);}
+   if(ServiceRoute.Underground&&!under&&hike.Walking){
+    under=true;Must(Relief.Height(side,z)==ServiceRoute.Floor,"ladder reached gallery floor");Shot("tunnel");
+    yield return TravelCheckpointQA("VIII underground");
+   }
+   if(under&&!ServiceRoute.Underground&&!up){up=true;Must(Mathf.Abs(z-8095)<2,"return to same grate");}
+   if(++n%90==0)yield return null;
+  }
+  Must(saved&&under&&up&&paragraph>=128,"VII-VIII-IX-X walked "+walked+" m");
+ }
+
+ // Exercise the actual XI inputs. No foe or hero transforms, story setters or damage helpers.
+ IEnumerator FightQA(){
+  for(int run=0;run<2;run++){
+   if(!menu){ResetGame();menu=true;yield return null;}
+   yield return TravelTap(KeyCode.F11);
+   Must(eleven!=null&&eleven.Index==0,"raid F11 entered fresh "+run);
+   int last=-1,mask=-1,stuck=0,attacks=0;
+   bool reload=false,five=false,usedZ=false,usedY=false,usedLmb=false,usedX=false;
+   for(int step=0;step<2200;step++){
+    var beatXI=eleven.Current;
+    if(last!=eleven.Index||mask!=eleven.Defeated){
+     Debug.Log("RAID run="+run+" step="+eleven.Index+" "+beatXI.tag+" mask="+eleven.Defeated+" hp="+health+" hero="+leader+" pos="+Here);
+     last=eleven.Index;mask=eleven.Defeated;stuck=0;
+    }
+    if(++stuck>650||knocked){
+     foreach(var foe in elevenFoes)Debug.Log("RAID id="+foe.id+" life="+foe.brain.life+" at="+foe.at+" visible="+Sight(foe)+" active="+foe.root.gameObject.activeInHierarchy);
+     throw new Exception("OPEN QA FAIL XI raid at "+Here+" step="+eleven.Index+" defeated="+eleven.Defeated+" hp="+health);
+    }
+    if(beatXI.tag=="tagorPeace"){
+     Must(eleven.Defeated==63&&five&&reload==(run==1),"raid 6/6 next interaction, run "+run);
+     Must(usedLmb&&usedX&&usedZ&&usedY,"raid sword inputs LMB/X/Z/Y "+run);
+     break;
+    }
+    if(eleven.Encounter==1){
+     if(elevenFoes.Length!=6)throw new Exception("OPEN QA FAIL raid count");
+     for(int i=0;i<6;i++){
+      var a=elevenFoes[i];bool alive=(eleven.Defeated&(1<<i))==0;
+      if(alive!=a.brain.Alive||alive!=a.root.gameObject.activeInHierarchy)
+       throw new Exception("OPEN QA FAIL raid appearance vs mask "+i);
+      if(!alive)continue;
+      if(!world.Clear(a.at.x,a.at.y)||!Physics.Raycast(a.root.position+Vector3.up*.55f,Vector3.down,out var floor,.78f,1<<8,QueryTriggerInteraction.Ignore)||Math.Abs(floor.point.y-a.root.position.y)>.15f)
+       throw new Exception("OPEN QA FAIL unsupported raider "+i+" "+a.at);
+      for(int j=0;j<i;j++)if(elevenFoes[j].brain.Alive&&Vector2.Distance(a.at,elevenFoes[j].at)<1.07f)
+       throw new Exception("OPEN QA FAIL overlapping raiders "+i+"/"+j);
+     }
+    }
+    if(beatXI.tag=="raidFinish"&&eleven.DefeatedCount==5&&!five){
+     five=true;
+     yield return TravelTap(KeyCode.F5);
+     int saved=eleven.Defeated;var savedFeet=Here;
+     Must(eleven.DefeatedCount==5&&PlayerPrefs.GetInt(XIKey+"down")==saved,"raid F5 mask at 5/6 "+saved);
+     Shot("raid5_"+run);
+     if(run==1){
+      ResetGame();menu=true;yield return null;
+      yield return TravelTap(KeyCode.F10);
+      Must(eleven!=null&&eleven.Current.tag=="raidFinish"&&eleven.Defeated==saved&&Vector2.Distance(Here,savedFeet)<.05f,"raid F10 at 5/6 from actual fight");
+      reload=true;
+     }
+     continue;
+    }
+    KeyCode key=KeyCode.None;Vector2 movement=Vector2.zero;
+    if(beatXI.kind=="Read")key=KeyCode.E;
+    else if(!eleven.Allowed(leader))key=KeyCode.Tab;
+    else if(eleven.Combat){
+     Stalker target=null;float best=float.MaxValue;
+     foreach(var a in FightPool){
+      if(!LiveRoad(a))continue;
+      float score=Vector2.Distance(a.at,Here)+(Sight(a)?0:100);
+      if(score<best){target=a;best=score;}
+     }
+     if(target!=null){
+      Vector2 diff=target.at-Here;
+      Input.mouse=true;Input.yaw=Mathf.DeltaAngle(turn,Bearing(diff))/3;
+      if(!blade.Busy){
+       if(diff.magnitude>(usedZ?2.4f:3.6f))movement=diff;
+       else if(!usedZ){key=KeyCode.Z;usedZ=true;}
+       else if(!usedLmb){key=KeyCode.Mouse0;usedLmb=true;}
+       else if(!usedY){key=KeyCode.Y;usedY=true;}
+       else {key=KeyCode.X;usedX=true;}
+       if(key!=KeyCode.None)attacks++;
+      }
+     }
+    }else if(beatXI.kind=="Infuse")key=KeyCode.T;
+    else{
+     Vector2 q=new Vector2(ElevenLand.OriginX(beatXI.zone)+beatXI.x,ElevenLand.OriginZ(beatXI.zone)+beatXI.z);
+     if(Vector2.Distance(Here,q)>2.15f)movement=q-Here;
+     else key=beatXI.kind=="Flash"?KeyCode.R:KeyCode.E;
+    }
+    if(movement.sqrMagnitude>.001f){
+     Input.mouse=Input.forward=Input.fast=true;
+     Input.yaw=Mathf.DeltaAngle(turn,Bearing(movement))/3;
+    }
+    var old=Here;
+    Input.key=key;
+    RoleTick(.04f);XIUpdate(.04f);
+    Input.key=KeyCode.None;Input.mouse=Input.forward=Input.fast=false;Input.yaw=0;
+    if(Vector2.Distance(Here,old)>.65f)throw new Exception("OPEN QA FAIL jump in raid");
+    if(step%13==0)yield return null;
+   }
+   Must(eleven.Current.tag=="tagorPeace"&&eleven.Defeated==63,"raid combat completed "+run+" attacks="+attacks);
+  }
+  ResetGame();menu=true;yield return null;
+ }
+
+ // Start this coroutine from a loaded main menu, instead of F11. In the
+ // test Input.GetKey(KeyCode.S) returns true while Input.key is KeyCode.S.
+ IEnumerator RunRail(bool carry=false){
+  float oldCapture=Time.captureDeltaTime;
+  try {
+   Time.captureDeltaTime=.05f;
+   if(!carry){Input.key=KeyCode.Alpha0;yield return null;Input.key=KeyCode.None;}
+   Must(hike!=null && hike.Chapter==10 && !openLeg && Mathf.Abs(z-9006)<(carry?2.25f:.1f),"X at the foot of the line");
+   int frame=0,stalled=0,supports=0,visited=0,last=-1;
+   bool savedFirst=false,savedSecond=false,walkOff=false,landed=false,back=false,hot=false,cleared=false;
+   bool firstBrake=false,lastBrake=false,matched=false,proof=false;
+   float walked=0,rail=0;
+   var seen=new HashSet<string>();
+   while(eleven==null){
+    if(hike==null||knocked||paused||++frame>28000)
+     throw new Exception("OPEN QA FAIL rail stopped at "+Here+" frame="+frame+" paused="+paused+" down="+knocked);
+    int page=hike.Index;
+    if(!proof){
+     int checkedRails=0;
+     // Underbody clearance. Probe both rails every half metre through both stops, with the real loaded colliders.
+     Physics.SyncTransforms();
+     for(int sub=0;sub<=2600;sub++)for(int k=-1;k<=1;k+=2){
+      Vector3 at=RailPoint(k*2,-1.031f,sub*.5f);
+      bool steel=false;
+      foreach(var h in Physics.RaycastAll(at,Vector3.down,.38f,768,QueryTriggerInteraction.Ignore)){
+       if(h.collider.name.StartsWith("line.glass"))steel=true;
+      }
+      if(!steel)throw new Exception("OPEN QA FAIL missing rail at "+at);
+      foreach(var h in Physics.RaycastAll(at+Vector3.up*2.7f,Vector3.down,2.69f,768,QueryTriggerInteraction.Ignore)){
+       if(h.collider==carFloor||h.collider.transform==stationCrossing)continue;
+       throw new Exception("OPEN QA FAIL intruding rail surface "+h.collider.name+" at "+h.point);
+      }
+      checkedRails++;
+     }
+     Must(checkedRails==5202,"two rail heads along 1300 m, samples="+checkedRails);proof=true;
+    }
+    string action=cue;
+    bool riding=hike.Driving,brake=hike.HoldBrake;
+    bool onFoot=openLeg||hike.Walking&&!JourneyCaptionPending;
+    if(last!=page){
+     Debug.Log("RAIL QA "+page+" "+action+" @ "+Here+" leader="+leader);
+     visited++;last=page;
+    }
+    bool save=false;
+    if(onFoot){
+     Vector2 goal;
+     if(openLeg){
+      if(action!="End")throw new Exception("OPEN QA FAIL unexpected rail transit "+action+" at "+Here);
+      goal=openLegGoal;walkOff=true;
+     }else if(OnFootway)goal=LineGoal;
+     else {
+      float seek=Mathf.Min(beat.at, ahead+7);
+      goal=new Vector2(seek>=7060?1.15f:0,Profile.Origin+seek);
+     }
+     Vector2 delta=goal-Here;
+     Input.yaw=Mathf.DeltaAngle(turn,Mathf.Atan2(delta.x,delta.y)*Mathf.Rad2Deg)/3;
+     Input.mouse=Input.forward=Input.fast=true;
+    }else if(JourneyCaptionPending)Input.key=KeyCode.E;
+    else if(riding){
+     Input.forward=hike.Rail>130 || hike.Speed<8.63f;
+     save=!savedFirst&&hike.Rail>135 || !savedSecond&&hike.Rail>850;
+     if(save)Input.key=KeyCode.F5;
+    }else if(brake){
+     Input.key=KeyCode.S;
+     if(!Held(KeyCode.S))throw new Exception("OPEN QA FAIL simulated S missing from test Input.GetKey");
+    }else if(beat.duration<=0&&action!="End")Input.key=hike.CastKey?KeyCode.R:KeyCode.E;
+    Vector2 before=Here;
+    float y0=onFoot?Relief.Height(side,z):0;
+    if(frame%320==0)Debug.Log("RAIL QA frame="+frame+" action="+action+" at="+Here+" heading="+turn);
+    StreamTravel();
+    // Use the production Update dispatch, including RoleTick, interactions,
+    // RoadTick, regular Walk substeps, the controller and rail brake.
+    Update();
+    Input.key=KeyCode.None;Input.mouse=Input.fast=Input.forward=false;Input.yaw=0;
+    float moved=Vector2.Distance(Here,before);
+    if(moved>(riding?1.09f:.55f))throw new Exception("OPEN QA FAIL rail jump "+action+" "+before+" -> "+Here);
+    if(onFoot){
+     walked+=moved;stalled=moved<.005f?stalled+1:0;
+     float y=Relief.Height(side,z);
+     Vector3 foot=V(side,y+.36f,z),up=Vector3.up*1.03f;
+     if(float.IsNaN(y)||!Physics.Raycast(foot+Vector3.up*.16f,Vector3.down,out var ray,1,1<<8,QueryTriggerInteraction.Ignore)
+       ||Mathf.Abs(ray.point.y-y)>.22f||!world.Clear(side,z))
+      throw new Exception("OPEN QA FAIL rail floor "+Here+" y="+y+" "+action);
+     supports++;
+     var prev=V(before.x,y0+.36f,before.y);
+     Vector3 d=foot-prev;
+     if(d.sqrMagnitude>.001f&&Physics.CapsuleCast(prev,prev+up,.235f,d.normalized,out var body,d.magnitude,768,QueryTriggerInteraction.Ignore))
+      throw new Exception("OPEN QA FAIL rail character sweep "+body.collider.name+" at "+Here);
+     if(stalled>40){
+      var q=foot+V(Mathf.Sin(turn*Mathf.Deg2Rad)*.29f,0,Mathf.Cos(turn*Mathf.Deg2Rad)*.29f);
+      var blockers=Physics.OverlapCapsule(q,q+up,.235f,768,QueryTriggerInteraction.Ignore);
+      throw new Exception("OPEN QA FAIL rail blocked "+Here+" "+action+" heading="+turn+" "+(blockers.Length==0?"unsupported":blockers[0].name));
+     }
+    }else stalled=0;
+    if(save){
+     Must(PlayerPrefs.GetInt(Slot+"page",-1)==page&&Mathf.Abs(PlayerPrefs.GetFloat(Slot+"rail",-1)-hike.Rail)<.1f,"F5 real rail position "+hike.Rail);
+     if(savedFirst)savedSecond=true;else savedFirst=true;
+    }
+    if(riding||brake){
+     rail+=moved;
+     if(Mathf.Abs(side-Crossing.Axis)>.02f||Mathf.Abs(z-Deck.z)>.02f)
+      throw new Exception("OPEN QA FAIL carriage mismatch "+action+" "+Here+" vs "+Deck);
+     if(riding&&!matched&&Mathf.RoundToInt(TrainSpeed*3.6f)==31&&Mathf.RoundToInt(DistanceOnRail)==128){
+      ViewJourney();Shot("rail_128m_31kmh");matched=true;
+      Debug.Log("RAIL QA 128m @ 31 km/h rail="+DistanceOnRail+" kph="+(3.6f*TrainSpeed));
+     }
+     if(frame%5==0){
+      Physics.SyncTransforms();
+      if(!Physics.Raycast(Deck+Vector3.up*.4f,Vector3.down,out var h,.66f,1<<8,QueryTriggerInteraction.Ignore)||Mathf.Abs(h.point.y-Deck.y)>.05f)
+       throw new Exception("OPEN QA FAIL no deck support "+Deck);
+     }
+     if(brake&&hike.Index!=page){
+      float stop=action=="Brake"?10840:11500;
+      Must(Mathf.Abs(z-stop)<.02f,"S stopped carriage at "+z);
+      if(action=="Brake")firstBrake=true;else lastBrake=true;
+     }
+    }
+    if(hike!=null&&hike.Index!=page){
+     if(action=="DismountFx"){
+      Must(!openLeg&&leader==1&&Vector2.Distance(Here,new Vector2(2.78f,10840))<.05f,"Hura landed on walkway");
+      landed=true;
+     }
+     if(action=="Boulder"){Must(leader==1&&spells.Hot,"1500 kg causes heat");hot=true;}
+     if(action=="TossFx"){Must(hike.StoneCleared,"track clear after toss");cleared=true;}
+     if(action=="RemountFx"){Must(Vector2.Distance(Here,new Vector2(Crossing.Axis,10840))<.05f,"return to carriage");back=true;}
+    }
+    if(save){
+     var pos=Here;float railAt=hike.Rail;
+     ResetGame();menu=true;
+     Input.key=KeyCode.F10;Update();Input.key=KeyCode.None;
+     Must(hike!=null&&hike.Driving&&hike.Index==page&&Vector2.Distance(pos,Here)<.025f&&Mathf.Abs(hike.Rail-railAt)<.025f&&Mathf.Abs(Deck.z-z)<.025f,"F10 resumes saved rail page and location "+railAt);
+     Physics.SyncTransforms();
+     ViewJourney();Shot(savedSecond?"rail_reloaded_2":"rail_reloaded_1");
+    }
+    bool photo=hike!=null&&((action=="BoardFx"||action=="DismountFx"||action=="BoulderFx"||action=="Dock")&&cue==action&&fx>.52f || action=="End"&&openLeg);
+    if(photo&&seen.Add(action)){
+     ViewJourney();Shot("rail_"+action);
+    }else if(frame%100==0&&onFoot)yield return null;
+   }
+   Must(matched&&walked>1200&&Mathf.Abs(rail-1300)<4&&savedFirst&&savedSecond&&firstBrake&&lastBrake,"X walked "+walked.ToString("F1")+" m, drove "+rail.ToString("F1")+" m, "+supports+" support checks");
+   Must(landed&&hot&&cleared&&back&&walkOff&&eleven.Current.chapter==11&&Mathf.Abs(z-11500)<2.3f&&side<4.25f&&world.Clear(side,z),"X -> XI on foot, "+visited+" states, final "+Here);
+   for(int i=0;i<55;i++)yield return null;
+   Must(Mathf.Abs(stationCrossing.position.z-11501)<.05f&&Part("car").position.z<11480,"XI crossing deployed and carriage clear");
+   Shot("rail_XI");
+  }finally{
+   Time.captureDeltaTime=oldCapture;
+   Input.key=KeyCode.None;Input.mouse=Input.fast=Input.forward=false;Input.yaw=0;
+  }
+ }
+
+ IEnumerator BatchQA(string label,IEnumerator root){
+  var stack=new Stack<IEnumerator>();stack.Push(root);
+  Debug.Log("SUITE START "+label);
+  while(stack.Count>0){
+   var e=stack.Peek();object state=null;bool next=false;string error=null;
+   try{next=e.MoveNext();if(next)state=e.Current;}catch(Exception ex){error=ex.ToString();}
+   if(error!=null){
+    Debug.Log("SUITE FAIL "+label+" "+error);
+    foreach(var item in stack)(item as IDisposable)?.Dispose();
+    Input.key=KeyCode.None;Input.forward=Input.fast=Input.mouse=false;Input.yaw=0;
+    badSuites++;yield return null;yield break;
+   }
+   if(!next){stack.Pop();continue;}
+   if(state is IEnumerator nested)stack.Push(nested);else yield return state;
+  }
+  Debug.Log("SUITE PASS "+label);
+ }
+ int badSuites;
+ IEnumerator WorldQA(){
+  yield return TravelTap(KeyCode.F11);yield return TravelTap(KeyCode.E);
+  Must(eleven!=null&&XIField,"free exploration after F11");
+  var pts=new List<Vector2>();
+  foreach(var a in ElevenLand.NorthRoad)pts.Add(new Vector2(a.x,a.z));
+  Survey(pts);
+  yield return FollowQA(pts,"north");
+  yield return FollowQA(pts,"north return",true);
+  yield return LongQA();
+  yield return TravelCheckpointQA("XI");
+  Must(errors==0,"route scan "+errors+" misses / "+samples);
+ }
+ IEnumerator EarlyQA(){
+  yield return TravelTap(KeyCode.E);
+  Must(!menu&&story.Reading,"new game");
+  int prior=-1,age=0,wp=0;bool bought=false;int retries=0,wrong=0;
+  var path=new[]{new Vector2(0,347),new Vector2(-4.15f,349),new Vector2(-4.15f,364),new Vector2(-32,364),new Vector2(-32,455),new Vector2(0,460),new Vector2(0,466)};
+  for(int k=0;k<8000&&four==null;k++){
+   int line=story.Next;
+   if(prior!=line){age=0;prior=line;if(!story.Reading||story.Shop)Debug.Log("BEGIN "+line+" "+Here);}
+   if(++age>2100)throw new Exception("OPEN QA FAIL early line "+line+" "+Here+" to "+destination+" enemy="+enemy+" step="+wp+" "+notice);
+   if(failed||knocked){if(++retries>2)throw new Exception("OPEN QA FAIL early defeat");yield return TravelTap(KeyCode.E);continue;}
+   if(Breaking){yield return null;continue;}
+   if(story.Shop){yield return TravelTap(KeyCode.B);bought=story.Money==38500000&&story.Charms==3;Must(bought,"purchase 38500000");continue;}
+   if(story.Reading){
+    var key=KeyCode.E;int answer=story.Current.correct;
+    if(answer>=0){if(!story.Wrong){answer=(answer+1)%3;wrong++;}key=(KeyCode)((int)KeyCode.Alpha1+answer);}
+    yield return TravelTap(key);continue;
+   }
+   var old=Here;
+   if(line==12||line==18||line==35)Input.key=KeyCode.E;
+   else if(line==361&&enemy<3&&beasts[enemy].gameObject.activeSelf){
+    var foe=beasts[enemy].position;var point=new Vector2(foe.x,foe.z);
+    TravelSteerQA(point);
+    if(Vector2.Distance(Here,point)<2.1f){Input.forward=Input.fast=false;if(!blade.Busy)Input.key=KeyCode.Mouse0;}
+   }else if(line==55){
+    if(!Done(0)){yield return CityErrandQA();continue;}
+    while(wp<path.Length-1&&Vector2.Distance(Here,path[wp])<.34f)wp++;
+    TravelSteerQA(path[wp]);
+   }else if(line==40||story.Offer){
+    if(z<344)TravelSteerQA(new Vector2(0,345));else if(side<3)TravelSteerQA(new Vector2(3.45f,345.7f));
+    if(z>=344)Input.key=KeyCode.E;
+   }else TravelSteerQA(new Vector2(0,line==361?303:line==57?481:line==63?606:line==88?621:line==89?638:651));
+   Update();TravelReleaseQA();Input.key=KeyCode.None;
+   if(Vector2.Distance(old,Here)>.56f)throw new Exception("OPEN QA FAIL early jumped at "+line+" "+old+" to "+Here);
+   if(k%35==0)yield return null;
+  }
+  Must(four!=null&&bought&&wrong==3,"I-III 3 wrong answers retried to bridge "+Here);
+  Shot("bridge");
+ }
+ IEnumerator WaterQA(bool carry=false){
+  if(!carry)yield return TravelTap(KeyCode.Alpha5);
+  Must(hike!=null&&hike.Chapter==5,"V start");
+  int last=-1,age=0,fail=0,n=0,knocks=0;float walked=0;bool sixth=false;
+  while(hike!=null&&hike.Chapter<7){
+   if(last!=hike.Index){
+    age=fail=0;last=hike.Index;
+    if(hike.Walking||openLeg)Debug.Log("FALL "+paragraph+" "+cue+" "+beat.at+" "+Here+" -> "+destination);
+    if(!sixth&&hike.Chapter==6){sixth=true;yield return null;Shot("six");}
+   }
+   if(++age>7500)throw new Exception("OPEN QA FAIL fall timeout "+paragraph+" "+cue+" "+Here+" "+destination+" "+notice);
+   if(knocked){if(++knocks>5)throw new Exception("OPEN QA FAIL fall defeat");yield return TravelTap(KeyCode.E);continue;}
+   bool foot=openLeg||hike.Walking;
+   if(!openLeg&&JourneyCaptionPending){yield return TravelTap(KeyCode.E);continue;}
+   var prev=Here;
+   if(foot)TravelSteerQA(destination);
+   else if(beat.duration<=0)Input.key=hike.CastKey?KeyCode.R:KeyCode.E;
+   StreamTravel();Update();
+   TravelReleaseQA();Input.key=KeyCode.None;
+   var step=Vector2.Distance(Here,prev);
+   if(step>.56f)throw new Exception("OPEN QA FAIL skip "+prev+" -> "+Here+" cue "+cue);
+   if(foot){
+    walked+=step;
+    if(step<.005f)fail++;else fail=0;
+    if(fail>64){Shot("fallblocked");throw new Exception("OPEN QA FAIL fall blocked "+paragraph+" "+cue+" "+Here+" goal "+destination+" "+notice);}
+   }
+   if(++n%65==0)yield return null;
+  }
+  Must(sixth&&hike!=null&&hike.Chapter==7,"V-VI to VII walked "+walked+" m");
+ }
+ IEnumerator LateQA(bool carry=false){
+  if(!carry)yield return TravelTap(KeyCode.F11);
+  Must(eleven!=null&&eleven.Index==0,"late XI entry");
+  int last=-1,age=0,stuck=0,knocks=0,portals=0,rests=0,lastDay=0,mask=0,cleared=0;
+  float walked=0;
+  
+  for(int tick=0;tick<105000;tick++){
+   var b=eleven.Current;
+   var goal=new Vector2(ElevenLand.OriginX(b.zone)+b.x,ElevenLand.OriginZ(b.zone)+b.z);
+   if(last!=eleven.Index){
+    if(b.day<lastDay||b.day>90)throw new Exception("OPEN QA FAIL late day "+b.day+" after "+lastDay);
+    if(b.kind!="Read")Debug.Log("LATE "+eleven.Index+" "+b.tag+" day="+b.day+" at "+Here+" target "+goal+" hp="+health);
+    last=eleven.Index;lastDay=b.day;age=0;stuck=0;mask=eleven.Defeated;
+    if(b.kind!="Read"&&b.kind!="Fight"&&b.kind!="Infuse")yield return null;
+    if(b.kind=="Rest")rests++;
+    if(b.tag=="openHome"||b.tag=="crossHome"||b.tag=="evacuation"||b.tag=="coreCut"||b.tag=="final"){
+     yield return null;Shot("late_"+b.tag);
+    }
+        if(b.tag=="tagorTalk"||b.tag=="saltStudy"||b.tag=="gardenMira"||b.tag=="bridgeCross"||b.tag=="relayOn"||b.tag=="blueprint"||b.tag=="pylons"||b.tag=="globe"||b.tag=="foundCross"){
+     yield return null;Shot("north_"+b.tag);
+     if(b.tag=="gardenMira"||b.tag=="pylons"){
+      float start=Time.realtimeSinceStartup;int frames=0;while(Time.realtimeSinceStartup-start<1.5f){frames++;yield return null;}
+      Debug.Log("NORTH PLAYER "+b.tag+" fps="+(frames/(Time.realtimeSinceStartup-start))+" memory="+UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()+" graphics="+UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver());
+     }
+    }
+    if(b.tag=="bridgeCheck"){
+     Physics.SyncTransforms();for(int end=-1;end<=1;end+=2)for(int lane=-4;lane<=4;lane++)for(int m=-150;m<=150;m++){
+      float cx=350+lane*.38f,cz=12245+end*13+m*.001f;
+      if(!world.Clear(cx,cz)){
+       float h=Relief.Height(cx,cz);
+       foreach(var g in Physics.RaycastAll(V(cx,h+.58f,cz),Vector3.down,2,1<<8))Debug.Log("CLIFF floor "+g.collider.name+" point "+g.point.ToString("F4")+" normal "+g.normal+" y="+h);
+       foreach(var g in Physics.OverlapCapsule(V(cx,h+.36f,cz),V(cx,h+1.39f,cz),.235f,768))Debug.Log("CLIFF blocked "+g.name);
+       throw new Exception("OPEN QA FAIL cliff edge x="+cx+" z="+cz.ToString("F4"));
+      }
+     }
+     Must(true,"canyon lip 5418 dense samples");
+    }
+    if(b.tag=="cloudNight"){ScanPath(new List<Vector2>{new Vector2(685,12540),new Vector2(685,12563)},"plateau");Must(errors==0,"pylon path");}
+    if(b.tag=="stoneShrink"||b.tag=="bridgeCut"||b.tag=="evacuation"){
+     var crossing=new List<Vector2>{new Vector2(530,12391),new Vector2(530,12413)};
+     ScanPath(crossing,b.tag);Must(errors==0,"lake bridge supports "+b.tag);
+    }
+    if(b.tag=="gardenEnter"||b.tag=="returnBridge")yield return TravelCheckpointQA("late "+b.tag);
+   }
+   if(eleven.Final){
+    Must(eleven.Index==eleven.Book.steps.Length-1&&eleven.Rescued==12&&portals==1&&cleared==16,"late final all encounters and 12 rescued");
+    Must(b.day==24&&TripClock115(b.day).Contains("66"),"late day 24, 66 days remaining, rests="+rests+" walked="+walked+" m");
+    yield return TravelTap(KeyCode.Return);Must(menu,"late epilogue menu");
+    yield break;
+   }
+   if(++age>45000||stuck>120||knocks>8||(age>1500&&b.kind!="Walk"&&(storyRoad==null||storyRoad.Count==1))){
+    foreach(var a in elevenFoes)if(a!=null&&a.root)Debug.Log("LATE foe "+a.id+" "+a.at+" life="+a.brain.life+" sight="+Sight(a));
+    Shot("late_blocked_"+last);
+    throw new Exception("OPEN QA FAIL late "+last+" "+b.tag+" from "+Here+" to "+destination+" hero="+leader+" age="+age+" hp="+health+" mana="+spells.Mana+" gold="+spells.Gold+" "+xiInfo+" "+notice);
+   }
+   KeyCode key=KeyCode.None;Vector2 move=Vector2.zero;
+   if(knocked){key=KeyCode.E;knocks++;}
+   else if(InJournal)key=KeyCode.Escape;
+   else if(b.kind=="Read")key=KeyCode.E;
+   else if(b.kind=="Cut"&&spells.Gold<=0)key=leader==2?KeyCode.T:KeyCode.Tab;
+   else if(!eleven.Allowed(leader))key=KeyCode.Tab;
+   else if(eleven.Combat){
+    Stalker target=null;float best=float.MaxValue;
+    foreach(var a in FightPool)if(LiveRoad(a)){
+     float score=Vector2.Distance(a.at,Here)+(Sight(a)?0:100);
+     if(score<best){target=a;best=score;}
+    }
+    if(target!=null){
+     var delta=target.at-Here;float d=delta.magnitude;
+     Input.mouse=true;Input.yaw=Mathf.DeltaAngle(turn,Bearing(delta))/3;
+     if(leader==2){
+      if(d>9||!Sight(target))move=delta;
+      else if(d<3.55f&&age%7!=0)move=-delta;
+      else key=age%7==0?KeyCode.Z:KeyCode.R;
+     }else if(!blade.Busy){
+      if(d>2.45f)move=delta;
+      else key=age%3==0?KeyCode.Z:age%3==1?KeyCode.Y:KeyCode.X;
+     }
+    }
+   }else if(b.kind=="Infuse")key=KeyCode.T;
+   else if(!xiMovingPerson){
+    if(Vector2.Distance(Here,goal)>2.12f)move=destination-Here;
+    else if(b.kind!="Walk")key=b.kind=="Cut"?KeyCode.F:b.kind=="Warm"||b.kind=="InspectMana"||b.kind=="Flash"?KeyCode.R:KeyCode.E;
+   }
+   if(move.sqrMagnitude>.001f)TravelSteerQA(Here+move);
+   var old=Here;Input.key=key;
+   StreamTravel();Update();
+   Input.key=KeyCode.None;TravelReleaseQA();
+   if(b.kind=="Fight"&&mask!=eleven.Defeated){
+    int diff=eleven.Defeated&~mask;for(;diff>0;diff>>=1)cleared+=diff&1;
+    mask=eleven.Defeated;
+   }
+   float step=Vector2.Distance(old,Here);
+   if(step>.6f){
+    Must(b.tag=="openHome"&&Vector2.Distance(old,goal)<2.62f&&Mathf.Abs(z-661.4f)<.05f,"late canonical portal");portals++;
+   }else walked+=step;
+   if(move.sqrMagnitude>.001f&&step<.004f)stuck++;else stuck=0;
+   if(tick%32==0&&step>.01f&&step<.6f&&!Physics.Raycast(World.Ground(side,z)+Vector3.up*.45f,Vector3.down,1.05f,1<<8,QueryTriggerInteraction.Ignore))
+    throw new Exception("OPEN QA FAIL late unsupported "+Here+" "+b.tag);
+   if(tick%120==0)yield return null;
+  }
+  throw new Exception("OPEN QA FAIL late time limit at "+eleven.Index);
+ }
+
+
+ // Walk the surveyed roads backwards, then branch off to the live markers.
+ IEnumerator ErrandsQA(){
+  yield return TravelTap(KeyCode.F11);yield return TravelTap(KeyCode.E);
+  Must(XIField&&StoryWalk,"errands free walk");
+  int anchor=eleven.Index;
+  yield return FollowQA(StationWalk(),"errands return to station",true);
+  var line=Tracks();line.Reverse();line.RemoveAll(v=>v.y<9048);
+  line.Add(new Vector2(0,9048));
+  yield return FollowQA(line,"station to first guard");
+  yield return ErrandJobQA(3,anchor);
+  var back=Tracks();back.RemoveAll(v=>v.y>z+.3f);yield return FollowQA(back,"return to ring track",true);
+  yield return FollowQA(RingRoad(),"walk round relay",true);
+  for(int id=2;id>=1;id--)yield return ErrandJobQA(id,anchor);
+  Must(Done(3)&&Done(2)&&Done(1)&&eleven.Index==anchor,"errands 3-2-1 complete 19 stages without advancing story");
+ }
+ IEnumerator ErrandJobQA(int id,int anchor){
+  Must(log.progress[id]==0,"fresh errand "+id);
+  var road=MainTrail();
+  for(int step=0;step<jobs[id].steps.Length;step++){
+   var t=TaskAt(id);float depth=Profile.Origin+t.z;
+   Debug.Log("ERRAND "+id+" "+step+" "+t.action+" @ "+Here+" -> "+depth);
+   if(id==3)yield return TravelProbe(new Vector2(0,Mathf.Min(depth,10066)),"");
+   else {
+    var leg=road.FindAll(v=>v.y>Math.Min(z,depth)+.3f&&v.y<Math.Max(z,depth)-.3f);
+    if(leg.Count>0)yield return FollowQA(leg,"trail to "+id+"."+step,z>depth);
+   }
+   yield return null;yield return null;
+   Must(Local(id)&&marks[id]&&marks[id].gameObject.activeInHierarchy,"visible marker "+id+"."+step);
+   var basePoint=Here;
+   var path=ErrandBranchQA(places[id]);
+   foreach(var v in path)yield return TravelProbe(v,"");
+   yield return null;yield return null;
+   Must(nearby==id&&eleven.Index==anchor,"within reach "+id+"."+step);
+   yield return DeliverErrandQA(id,step);
+   if(step==1||Done(id))yield return TravelCheckpointQA("quest "+id+"."+step);
+   if(Done(id))Must(!log.Ready(jobs,id)&&(!marks[id]||!marks[id].gameObject.activeInHierarchy),"no second reward "+id);
+   for(int j=path.Count-2;j>=0;j--)yield return TravelProbe(path[j],"");
+   yield return TravelProbe(basePoint,"");
+  }
+ }
+ // Search local detours only. Each resulting segment is walked with W/Shift and mouse.
+ List<Vector2> ErrandBranchQA(Vector2 mark){
+  var path=new List<Vector2>();if((Here-mark).magnitude<=3.1f)return path;
+  var parent=new Dictionary<Vector2Int,Vector2Int>();var open=new Queue<Vector2Int>();
+  var start=Here;var direction=(mark-start).normalized;var lateral=new Vector2(-direction.y,direction.x);
+  Vector2 At(Vector2Int ij)=>start+(direction*ij.x+lateral*ij.y)*.8f;
+  open.Enqueue(Vector2Int.zero);parent[Vector2Int.zero]=Vector2Int.zero;
+  int maxX=Mathf.CeilToInt((mark-start).magnitude/.8f)+12;
+  while(open.Count>0){
+   var pt=open.Dequeue();var a=At(pt);
+   if((a-mark).magnitude<2.95f){
+    while(pt!=Vector2Int.zero){path.Add(At(pt));pt=parent[pt];}
+    path.Reverse();return path;
+   }
+   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    var q=pt+new Vector2Int(i,j);
+    if(q.x < -12||q.x>maxX||Math.Abs(q.y)>22||parent.ContainsKey(q))continue;
+    var b=At(q);bool ok=true;var prev=a;
+    for(int t=1;t<=5;t++){
+     var c=Vector2.Lerp(a,b,t*.2f);
+     if(!WalkableStep(c.x,c.y,prev.x,prev.y,0)){ok=false;break;}prev=c;
+    }
+    if(!ok)continue;
+    parent[q]=pt;open.Enqueue(q);
+   }
+  }
+  throw new Exception("OPEN QA FAIL no walkable approach from "+start+" to marker "+mark);
+ }
+
+
+ IEnumerator AgesErrandsQA(){
+  Must(menu,"ages from title screen");
+  yield return TravelTap(KeyCode.B);yield return AwaitRiftQA();
+  Must(inAges&&fromMenu,"entered era hub");
+  for(int id=7;id>=4;id--){
+   int k=id-4;
+   yield return QuestWalkQA(OriginGate(k));
+   yield return TravelTap(KeyCode.E);yield return AwaitRiftQA();
+   Must((Here-DestinationGate(k)).magnitude<6,"portal to era "+k);
+   yield return QuestChainQA(id);
+   yield return QuestWalkQA(DestinationGate(k));
+   yield return TravelTap(KeyCode.E);yield return AwaitRiftQA();
+   Must((Here-OriginGate(k)).magnitude<6,"return gate "+k);
+  }
+  Must(log.Ready(jobs,8)&&log.visits==15,"all eras linked");
+  yield return QuestChainQA(8);
+  Must(movie>0,"crossroads ending");
+  while(movie>0&&movie<1.6f)yield return null;
+  yield return TravelTap(KeyCode.Escape);
+  yield return TravelTap(KeyCode.B);yield return AwaitRiftQA();
+  Must(menu&&!inAges&&Done(8),"30 era stages and title return");
+ }
+ IEnumerator AwaitRiftQA(){
+  for(int i=0;i<90&&warp>0;i++){EpochInput(.05f);if(i%16==0)yield return null;}
+  yield return null;yield return null;
+  Must(warp<=0,"rift finished");
+ }
+ // Call at story.Next == 55 before approaching the city exit, after shopping.
+ IEnumerator CityErrandQA(){
+  Must(story.Next==55&&StoryWalk,"city errand window");
+  var back=Here;
+  yield return QuestChainQA(0);
+  yield return QuestWalkQA(back);
+  Must(story.Next==55&&Done(0),"six stages and city return");
+ }
+ IEnumerator QuestChainQA(int id){
+  Must(log.progress[id]==0,"first visit "+id);
+  for(int step=0;step<jobs[id].steps.Length;step++){
+   yield return null;yield return null;
+   Must(Local(id)&&log.Ready(jobs,id),"quest available "+id+"."+step);
+   Debug.Log("ERRAND "+id+"."+step+" "+TaskAt(id).action+" "+Here+" -> "+places[id]);
+   yield return QuestWalkQA(places[id]);
+   if((Here-places[id]).magnitude>3)yield return QuestWalkQA(places[id]);
+   if(id==0){
+    for(int j=0;j<500;j++){
+     if(threat==null){
+      if((Here-places[id]).magnitude>2){yield return QuestWalkQA(places[id]);continue;}
+      for(int wait=0;wait<16;wait++)yield return null;
+      if(threat==null)break;
+     }
+     if(leader!=0){yield return TravelTap(KeyCode.Tab);continue;}
+     TravelSteerQA(threat.at);
+     if((Here-threat.at).magnitude<2.15f){Input.forward=Input.fast=false;if(!blade.Busy)Input.key=KeyCode.Mouse0;}
+     Update();TravelReleaseQA();Input.key=KeyCode.None;
+     if(j%20==0)yield return null;
+    }
+    if((Here-places[id]).magnitude>2)yield return QuestWalkQA(places[id]);
+   }
+   yield return DeliverErrandQA(id,step);
+  }
+  Must(Done(id)&&!log.Ready(jobs,id),"completed once "+id);
+ }
+ IEnumerator DeliverErrandQA(int id,int step){
+   var t=TaskAt(id);
+   Must(nearby==id&&marks[id]&&marks[id].gameObject.activeInHierarchy,"at task "+id+"."+step);
+   if(t.action=="npc")yield return OfferQA(id);
+   else{
+    int role=CharacterRole.Performer(t.action);
+    for(int j=0;j<2&&role>=0&&leader!=role;j++)yield return TravelTap(KeyCode.Tab);
+    if(t.action=="trace"){
+     Input.duck=true;
+     for(int j=0;j<8&&crouch<.7f;j++)yield return null;
+    }
+    yield return TravelTap(KeyCode.E);Input.duck=false;
+    Must(modal==id,"open "+t.action+" "+id+"."+step+" role="+leader+" near="+nearby+" attack="+(threat!=null)+" modal="+modal+" hero="+role+" "+hint);
+    if(t.action.StartsWith("pin")){
+     for(int n=0;n<3;n++)yield return TravelTap(KeyCode.Alpha1);
+     Must(CodePanel&&digits=="","wrong pin retry");
+     foreach(char n in t.action.Substring(3))yield return TravelTap((KeyCode)((int)KeyCode.Alpha1+n-'1'));
+     Must(!CodePanel,"pin accepted");
+    }
+    for(int wait=0;Tuning&&wait<460;wait++){
+     if(Threads.Tuned(id,step,aligned,Signal,failedTries))yield return TravelTap(KeyCode.E);
+     else yield return null;
+    }
+    Must(!Tuning,"tuning completed "+t.action);
+    yield return TravelTap(KeyCode.E);
+   }
+   var saved=JsonUtility.FromJson<Threads>(PlayerPrefs.GetString(ThreadsKey));
+   Must(modal<0&&log.progress[id]==step+1&&saved.progress[id]==step+1,"stored "+id+"."+step);
+ }
+ // Weighted search over nearby walkable cells for the next short segment.
+ // Obstacles are tested before walking. Every movement goes through ordinary input.
+ List<Vector2> QuestRouteQA(Vector2 mark){
+  var start=Here;
+  var d=(mark-start).normalized;var r=new Vector2(-d.y,d.x);
+  var queue=new SortedSet<(float score,int x,int y)>();
+  var parent=new Dictionary<Vector2Int,Vector2Int>();
+  var cost=new Dictionary<Vector2Int,float>();
+  var seen=new HashSet<Vector2Int>();
+  Vector2 Pos(Vector2Int index)=>start+(d*index.x+r*index.y)*1.2f;
+  queue.Add((0,0,0));cost[Vector2Int.zero]=0;
+  while(queue.Count>0&&seen.Count<21000){
+   var node=queue.Min;queue.Remove(node);
+   var pt=new Vector2Int(node.x,node.y);if(!seen.Add(pt))continue;
+   var a=Pos(pt);
+   if((a-mark).magnitude<1.7f){
+    var path=new List<Vector2>();
+    while(pt!=Vector2Int.zero){path.Add(Pos(pt));pt=parent[pt];}
+    path.Reverse();return path;
+   }
+   for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++){
+    var q=pt+new Vector2Int(dx,dy);if(seen.Contains(q))continue;
+    var b=Pos(q);
+    float price=cost[pt]+(a-b).magnitude;
+    if(cost.TryGetValue(q,out var old)&&price>=old)continue;
+    var prev=a;bool valid=true;
+    for(int k=1;k<=6;k++){
+     var v=Vector2.Lerp(a,b,k/6f);
+     if(!WalkableStep(v.x,v.y,prev.x,prev.y,0)){valid=false;break;}prev=v;
+    }
+    if(!valid)continue;
+    parent[q]=pt;cost[q]=price;queue.Add((price+1.32f*(b-mark).magnitude,q.x,q.y));
+   }
+  }
+  throw new Exception("OPEN QA FAIL no route from "+start+" to "+mark);
+ }
+ IEnumerator QuestWalkQA(Vector2 mark){
+  int frames=0;
+  for(int attempt=0;attempt<5&&(Here-mark).magnitude>2;attempt++){
+   var path=QuestRouteQA(mark);
+   foreach(var v in path){
+    int tries=0;
+    while((Here-v).magnitude>.16f&&++tries<20){
+     var pre=Here;TravelSteerQA(v);Input.fast=false;
+     if(inAges){RoleTick(.05f);EpochInput(.05f);}else Update();
+     TravelReleaseQA();
+     if((pre-Here).magnitude>.51f||InJournal||knocked||warp>0)throw new Exception("OPEN QA FAIL quest interrupted "+Here);
+     if(++frames%140==0)yield return null;
+    }
+    if(tries>=20)break;
+   }
+  }
+  yield return null;yield return null;
+  Must((Here-mark).magnitude<=2,"walked to "+mark+" @ "+Here);
+ }
+
+
+ IEnumerator CityQA(){
+  yield return TravelTap(KeyCode.Alpha4);
+  Must(four!=null&&act=="Bridge","IV entry before portal");
+  if(FourCaptionPending)yield return TravelTap(KeyCode.E);
+  var route=City();route[0]=Here;
+  yield return FollowQA(route,"bridge to city");
+  yield return FollowQA(route,"city to bridge",true);
+ }
+ IEnumerator CampaignQA(){
+  yield return EarlyQA();yield return FourthToFifthQA(true);
+  yield return WaterQA(true);yield return RingQA(true);yield return RunRail(true);yield return LateQA(true);
+  Must(menu,"I-XX to epilogue via new game");
+ }
+ IEnumerator OpenProbeRun(){
+  while(!loaded)yield return null;
+  Time.captureDeltaTime=.05f;
+  for(int day=1;day<=90;day++)if(!TripClock115(day).Contains("из 90")||!TripClock115(day).Contains("осталось "+(90-day)))throw new Exception("OPEN QA FAIL day "+day);
+  Must(true,"90 day HUD counts");
+  Must(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Direct3D11,"Direct3D11");
+  var args=Environment.GetCommandLineArgs();
+  var i=Array.IndexOf(args,"-tests115");
+  string list=i<0?"campaign,raid,errands,ages,travel,city":args[i+1];
+  foreach(string label in list.Split(',')){
+   ResetGame();menu=true;yield return null;
+   switch(label){
+    case "campaign":yield return BatchQA(label,CampaignQA());break;
+    case "ring":yield return BatchQA(label,RingQA());break;
+    case "rail":yield return BatchQA(label,RunRail());break;
+    case "raid":yield return BatchQA(label,FightQA());break;
+    case "valley":yield return BatchQA(label,FourthToFifthQA());break;
+    case "travel":yield return BatchQA(label,WorldQA());break;
+    case "early":yield return BatchQA(label,EarlyQA());break;
+    case "water":yield return BatchQA(label,WaterQA());break;
+    case "late":yield return BatchQA(label,LateQA());break;
+    case "errands":yield return BatchQA(label,ErrandsQA());break;
+    case "ages":yield return BatchQA(label,AgesErrandsQA());break;
+    case "city":yield return BatchQA(label,CityQA());break;
+    default:throw new Exception("OPEN QA FAIL unknown "+label);
+   }
+  }
+  Debug.Log("SUITE END failures="+badSuites);
+  FinishProbe(badSuites==0?0:2);
+ }
+}
+}
+#endif

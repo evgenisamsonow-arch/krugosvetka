@@ -1,0 +1,64 @@
+Кругосветка • Этерия 7.1
+Карта, главные герои, история и материалы исходного проекта предоставлены автором игры.
+
+Глава I • Дом в Мили’оне
+Исходную модель «Дом_2_0 (Милениум).kmz» и материалы из 2-0.zip предоставил
+автор игры. Экспорт Archicad, подготовка геометрии, стекла и сцен для Unity.
+В модели материал 16 ссылался на папку без файла текстуры. Для него применён
+однотонный коричневый материал. Все текстуры с действующими ссылками включены.
+
+Глава VII • Кольцо связи
+Текст главы предоставил автор игры. Модели котловины и ретранслятора,
+проекция двух миров и синтез звуков выполнены для Этерии.
+
+Главы V–VI • Север
+События и реплики взяты из текста автора игры. «Расколотый хребет» — рабочее название главы V.
+Рельеф, тропы, атлас, башня, водопад, грот с реликвиями и котловина созданы для Этерии.
+Эффекты водопада, уменьшителя, кейса и сканера синтезированы специально для этой версии.
+
+Глава IV «Другая сторона Этерии» и исходная анимация портала «Адриан_портал.blend» предоставлены автором игры.
+Новая постановка использует модель Адриана из Этерии.
+
+Дракон • 4.1
+Геометрия, нормали чешуи и движения созданы для Этерии.
+Визуальный ориентир — Enchanted Dark Dragon, Kyan0s, https://skfb.ly/UIEA
+Файлы Kyan0s в сборку не включены.
+
+ЗВУКИ
+Глава IV — оригинальный синтез для портала, костра, пластины, дерева, взмахов крыльев и дракона (portal, camp, kindle, timber, wing, dragon).
+Рунный вихрь, удар Искры и отражение Заслоном — оригинальный стереосинтез (ritual, breakwave, deflect).
+CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+• spookymodem, Footsteps — https://opengameart.org/content/footsteps
+  Выбраны четыре шага, изменены длина, огибающая и уровни.
+• Jerimee, Thunder — https://opengameart.org/content/thunder
+  На основе инструмента cSound René Nyffenegger. Уровень изменён.
+Фрагменты из внешних библиотек сведены в моно, перекодированы в Ogg Vorbis, изменены уровни громкости.
+В игре меняются высота и темп отдельных звуков.
+
+CC0 — https://creativecommons.org/publicdomain/zero/1.0/
+• Pro Sensory, Heavy Rain — https://opengameart.org/content/heavy-rain
+• TinyWorlds, Forest Ambience — https://opengameart.org/content/forest-ambience
+• IgnasD, Wind — https://opengameart.org/content/wind
+• fvcalderan, Crow — https://opengameart.org/content/crow
+• artisticdude, RPG Sound Pack — https://opengameart.org/content/rpg-sound-pack
+Изменены длительность и уровни, подготовлены петли, выбраны фрагменты для звуков игры.
+
+МОДЕЛИ И ТЕКСТУРЫ
+CC0 — https://creativecommons.org/publicdomain/zero/1.0/
+• MakeHuman Community. Лица адаптированы из MakeHuman basemesh и данных MPFB2.
+  https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+  https://github.com/makehumancommunity/mpfb2/tree/master/src/mpfb/data/targets
+  Изменены пропорции, сглаживание и цвет вершин. Задействована только голова с шеей.
+• Toigo, Light Skin Male — Bronze, Ginger, Freckles.
+  https://static.makehumancommunity.org/assets/assetpacks/skins02.html
+• Poly Haven — https://polyhaven.com/license
+  https://polyhaven.com/a/forest_floor
+  https://polyhaven.com/a/forest_ground_04
+  https://polyhaven.com/a/brown_mud_leaves_01
+  https://polyhaven.com/a/rocky_terrain_02
+  https://polyhaven.com/a/cobblestone_floor_01
+  https://polyhaven.com/a/bark_brown_01
+  https://polyhaven.com/a/weathered_brown_planks
+  https://polyhaven.com/a/metal_plate
+  https://polyhaven.com/a/fabric_pattern_07
+  https://polyhaven.com/a/leather_white
